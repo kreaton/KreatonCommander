@@ -51,8 +51,14 @@
             <TextBlock x:Name="FreeSpaceText" VerticalAlignment="Center" Margin="8,0" Foreground="#666"/>
         </DockPanel>
 
-        <TextBox x:Name="PathBox" DockPanel.Dock="Top" Padding="6,4" BorderThickness="0"
-                 FontWeight="SemiBold" KeyDown="PathBox_KeyDown"/>
+        <Grid DockPanel.Dock="Top">
+            <TextBox x:Name="PathBox" Padding="6,4" BorderThickness="0"
+                     FontWeight="SemiBold" KeyDown="PathBox_KeyDown"
+                     TextChanged="PathBox_TextChanged" SizeChanged="PathBox_SizeChanged"/>
+            <!-- Shown when both panels show the same folder; placed just after the path text -->
+            <TextBlock x:Name="SameFolderNote" Text="(Same directory)" IsHitTestVisible="False" Visibility="Collapsed"
+                       HorizontalAlignment="Left" VerticalAlignment="Center" FontStyle="Italic"/>
+        </Grid>
 
         <!-- Ctrl+F: show only names containing the typed text -->
         <Border x:Name="FilterBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="#FFF4D6"

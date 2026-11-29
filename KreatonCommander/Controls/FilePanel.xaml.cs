@@ -75,6 +75,11 @@ public partial class FilePanel : UserControl
     private static readonly Brush ArchiveHeader = Frozen(0xFF, 0xF1, 0xC9);
     private static readonly Brush ActiveArchiveHeaderText = Frozen(0x2B, 0x1A, 0x00);
 
+    // Both panels on the same folder: the path text turns red-ish
+    private static readonly Brush SameActiveText = Frozen(0xFF, 0xB4, 0xB4);
+    private static readonly Brush SameInactiveText = Frozen(0xC9, 0x2A, 0x2A);
+    private static readonly Brush SameArchiveText = Frozen(0x8B, 0x10, 0x10);
+
     private static Brush Frozen(byte r, byte g, byte b)
     {
         var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
@@ -156,14 +161,50 @@ public partial class FilePanel : UserControl
         }
     }
 
+    private bool _sameAsOther;
+
+    /// <summary>Set when the other panel shows the same folder: the path bar says so.</summary>
+    public bool SameAsOther
+    {
+        get => _sameAsOther;
+        set
+        {
+            if (_sameAsOther == value) return;
+            _sameAsOther = value;
+            UpdateHeader();
+        }
+    }
+
     private void UpdateHeader()
     {
         PathBox.Background = InArchive
             ? (_isActive ? ActiveArchiveHeader : ArchiveHeader)
             : (_isActive ? ActiveHeader : InactiveHeader);
-        PathBox.Foreground = !_isActive ? InactiveHeaderText : InArchive ? ActiveArchiveHeaderText : ActiveHeaderText;
+        PathBox.Foreground = _sameAsOther
+            ? (!_isActive ? SameInactiveText : InArchive ? SameArchiveText : SameActiveText)
+            : (!_isActive ? InactiveHeaderText : InArchive ? ActiveArchiveHeaderText : ActiveHeaderText);
+        SameFolderNote.Foreground = PathBox.Foreground;
+        SameFolderNote.Visibility = _sameAsOther ? Visibility.Visible : Visibility.Collapsed;
+        PlaceSameFolderNote();
         PathBox.CaretBrush = PathBox.Foreground;
         PathBox.SelectionBrush = _isActive && !InArchive ? Brushes.White : null;
+    }
+
+    private void PathBox_TextChanged(object sender, TextChangedEventArgs e) => PlaceSameFolderNote();
+    private void PathBox_SizeChanged(object sender, SizeChangedEventArgs e) => PlaceSameFolderNote();
+
+    /// <summary>Puts the "(Same directory)" note right after the path text (or at the right end when the path is long).</summary>
+    private void PlaceSameFolderNote()
+    {
+        if (!_sameAsOther) return;
+        var typeface = new Typeface(PathBox.FontFamily, PathBox.FontStyle, PathBox.FontWeight, PathBox.FontStretch);
+        double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        double Width(string text, Typeface face) => new FormattedText(text, System.Globalization.CultureInfo.CurrentUICulture,
+            FlowDirection.LeftToRight, face, PathBox.FontSize, Brushes.Black, dpi).WidthIncludingTrailingWhitespace;
+        double textEnd = PathBox.Padding.Left + 4 + Width(PathBox.Text, typeface);
+        double note = Width(SameFolderNote.Text, new Typeface(PathBox.FontFamily, FontStyles.Italic, FontWeights.Normal, PathBox.FontStretch));
+        double left = Math.Min(textEnd + 8, Math.Max(0, PathBox.ActualWidth - note - 8));
+        SameFolderNote.Margin = new Thickness(left, 0, 0, 0);
     }
 
     /// <summary>Marked items, or the item under the cursor when nothing is marked.</summary>

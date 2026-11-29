@@ -70,7 +70,11 @@ public partial class MainWindow : Window
         {
             p.ShowHidden = _settings.ShowHidden;
             p.PanelActivated += (s, _) => SetActive((FilePanel)s!);
-            p.PathChanged += (s, _) => { if (s == _active) UpdateCmdPath(); };
+            p.PathChanged += (s, _) =>
+            {
+                if (s == _active) UpdateCmdPath();
+                UpdateSameFolder();
+            };
             p.Navigated += (_, path) => _settings.RecordVisit(path);
             p.CommandRequested += (s, cmd) => { SetActive((FilePanel)s!); Execute(cmd); };
             p.FilesDropped += OnFilesDropped;
@@ -235,6 +239,15 @@ public partial class MainWindow : Window
             case "Update": await CheckForUpdatesAsync(this); break;
             case "Exit": Close(); break;
         }
+    }
+
+    /// <summary>Marks both path bars when the panels show the same folder (so a copy would go nowhere).</summary>
+    private void UpdateSameFolder()
+    {
+        bool same = LeftPanel.CurrentPath.Length > 0 &&
+                    string.Equals(Path.TrimEndingDirectorySeparator(LeftPanel.CurrentPath),
+                                  Path.TrimEndingDirectorySeparator(RightPanel.CurrentPath), StringComparison.OrdinalIgnoreCase);
+        LeftPanel.SameAsOther = RightPanel.SameAsOther = same;
     }
 
     private bool WarnIfArchive(FilePanel panel)
