@@ -14,6 +14,7 @@ using KreatonCommander.Models;
 using KreatonCommander.Search;
 using KreatonCommander.Services;
 using KreatonCommander.Viewer;
+using KreatonCommander.Help;
 using Velopack;
 using Velopack.Sources;
 
@@ -221,9 +222,9 @@ public partial class MainWindow : Window
             case "Explorer": Start("explorer.exe", $"\"{_active.RealFolder}\""); break;
             case "Terminal": Start(_settings.CommandShell, "", _active.RealFolder); break;
             case "Settings": await EditSettingsAsync(); break;
-            case "Help": ShowHelp(); break;
-            case "About": new AboutWindow { Owner = this }.ShowDialog(); break;
-            case "Update": await CheckForUpdatesAsync(); break;
+            case "Help": ShowShortcuts(); break;
+            case "About": ShowAbout(); break;
+            case "Update": await CheckForUpdatesAsync(this); break;
             case "Exit": Close(); break;
         }
     }
@@ -582,11 +583,11 @@ public partial class MainWindow : Window
 
     private void VersionStatus_Click(object sender, MouseButtonEventArgs e) => Execute("About");
 
-    private async Task CheckForUpdatesAsync()
+    private async Task CheckForUpdatesAsync(Window owner)
     {
         if (!_updateManager.IsInstalled)
         {
-            MessageBox.Show(this, "Updates are only available in the installed app.", "Update Check",
+            MessageBox.Show(owner, "Updates are only available in the installed app.", "Update Check",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -595,10 +596,10 @@ public partial class MainWindow : Window
             var newVersion = await _updateManager.CheckForUpdatesAsync();
             if (newVersion == null)
             {
-                MessageBox.Show(this, "No updates available.", "Update Check", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(owner, $"You have the latest version (v{BuildInfo.Version}).", "Update Check", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            var confirm = MessageBox.Show(this,
+            var confirm = MessageBox.Show(owner,
                 $"A new version ({newVersion.TargetFullRelease.Version}) is available. Do you want to download and install it now?",
                 "Update Available", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (confirm != MessageBoxResult.Yes) return;
@@ -609,48 +610,33 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"Update failed: {ex.Message}", "Update Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(owner, $"Update failed: {ex.Message}", "Update Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
     private void Warn(string message) =>
         MessageBox.Show(this, message, "Kreaton Commander", MessageBoxButton.OK, MessageBoxImage.Warning);
 
-    private void ShowHelp() => MessageBox.Show(this, """
-        Panels
-          Tab                  switch panel
-          Enter / Backspace    open / parent folder (also Ctrl+PgDn / Ctrl+PgUp)
-          Shift+Enter          open with Windows (e.g. a zip in its default app)
-          Letters              jump to file (type-ahead)
-          Insert, Shift+Up/Dn  mark and move
-          Space                mark (folders: calculate size)
-          Ctrl+click           mark with mouse
-          Ctrl+A / Ctrl+Shift+A  mark all / unmark all
-          Num + / Num - / *    mark / unmark by pattern / invert
-          Alt+F1 / Alt+F2      drive list left / right
-          Right-click / Apps   Windows context menu
+    private ShortcutsWindow? _shortcuts;
 
-        Tabs
-          Ctrl+T new   Ctrl+W close   Ctrl+Tab / Ctrl+Shift+Tab switch   middle-click closes
+    /// <summary>F1: the shortcut list, non-modal so it can stay open beside the app. F1 again brings it forward.</summary>
+    private void ShowShortcuts()
+    {
+        if (_shortcuts is { IsLoaded: true })
+        {
+            if (_shortcuts.WindowState == WindowState.Minimized) _shortcuts.WindowState = WindowState.Normal;
+            _shortcuts.Activate();
+            return;
+        }
+        _shortcuts = new ShortcutsWindow { Owner = this };
+        _shortcuts.Closed += (_, _) => { _shortcuts = null; Activate(); };
+        _shortcuts.Show();
+    }
 
-        Files
-          F3 view   F4 edit   F5 copy   F6 move   Shift+F6 / F2 rename
-          F7 new folder   F8 / Del delete   Shift+F8 / Shift+Del delete permanently
-          Ctrl+C / Ctrl+X / Ctrl+V  clipboard   Alt+Enter properties
-          Copy into the same folder makes "name - copy 01"
-          Zip files open like folders (read-only): view, copy out, drag out
+    private void ShowAbout() =>
+        new AboutWindow(CheckForUpdatesAsync, ShowShortcuts) { Owner = this }.ShowDialog();
 
-        Drag and drop
-          Between panels: copy, hold Shift to move. Drop on a folder row to target it.
-          From Explorer: opens the dropped folder; hold Ctrl to copy or Shift to move here.
-
-        Commands
-          Ctrl+D most used folders   Alt+F7 search   Ctrl+R refresh   Ctrl+H hidden files
-          Ctrl+U swap panels    Ctrl+. other panel = this folder
-          Ctrl+Enter  file name to command line (runs in PowerShell; see Settings)
-
-        Viewer:  1 text, 3 hex, W wrap, Ctrl+F find, F3 next, N/P next/prev file, Esc close
-        """, "Keyboard shortcuts");
+    private void InfoButton_Click(object sender, RoutedEventArgs e) => ShowAbout();
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {

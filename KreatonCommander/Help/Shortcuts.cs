@@ -1,0 +1,169 @@
+using System.Net;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace KreatonCommander.Help;
+
+/// <summary>One line in the shortcut list: one or more alternative key combinations and what they do.</summary>
+public sealed record Shortcut(string[] Keys, string Description);
+
+public sealed record ShortcutGroup(string Title, string? Note, Shortcut[] Items);
+
+/// <summary>
+/// The keyboard shortcuts, kept in one place so the shortcuts window and the HTML page show the same list.
+/// Keys are written like "Ctrl+Shift+A"; a '+' with a space before it ("Num +") is a key, not a joiner.
+/// </summary>
+public static partial class Shortcuts
+{
+    private static Shortcut S(string keys, string description) =>
+        new(keys.Split(" / "), description);
+
+    public static readonly ShortcutGroup[] Left =
+    [
+        new("Panels", null,
+        [
+            S("Tab", "Switch to the other panel"),
+            S("Enter", "Open folder, zip file or file"),
+            S("Backspace / Ctrl+PgUp", "Parent folder"),
+            S("Ctrl+PgDn", "Open folder under the cursor"),
+            S("Shift+Enter", "Open with Windows (e.g. a zip in its own app)"),
+            S("A–Z", "Jump to a file by typing its name"),
+            S("Alt+F1 / Alt+F2", "Drive list, left / right panel"),
+            S("Right-click / Menu key", "Windows right-click menu"),
+            S("Alt+Enter", "Properties"),
+        ]),
+        new("Marking", null,
+        [
+            S("Insert", "Mark and move down"),
+            S("Shift+↑ / Shift+↓", "Mark while moving"),
+            S("Space", "Mark (on a folder: calculate its size)"),
+            S("Ctrl+Click", "Mark with the mouse"),
+            S("Ctrl+A / Ctrl+Shift+A", "Mark all / unmark all"),
+            S("Num + / Num -", "Mark / unmark by pattern"),
+            S("Num *", "Invert marks"),
+        ]),
+        new("Tabs", null,
+        [
+            S("Ctrl+T", "New tab"),
+            S("Ctrl+W / Middle-click", "Close tab"),
+            S("Ctrl+Tab / Ctrl+Shift+Tab", "Next / previous tab"),
+        ]),
+    ];
+
+    public static readonly ShortcutGroup[] Right =
+    [
+        new("Files", "Copying into the same folder makes \"name - copy 01\". Zip files open like folders, read-only.",
+        [
+            S("F3", "View"),
+            S("F4", "Edit"),
+            S("F5", "Copy to the other panel"),
+            S("F6", "Move to the other panel"),
+            S("F2 / Shift+F6", "Rename"),
+            S("F7", "New folder"),
+            S("F8 / Del", "Delete to the Recycle Bin"),
+            S("Shift+F8 / Shift+Del", "Delete permanently"),
+            S("Ctrl+C / Ctrl+X / Ctrl+V", "Copy, cut, paste with the clipboard"),
+        ]),
+        new("Drag and drop", "Drop on a folder row to copy or move into that folder.",
+        [
+            S("Drag", "Between panels: copy"),
+            S("Shift+Drag", "Between panels: move"),
+            S("Drop", "From Explorer: open the dropped folder"),
+            S("Ctrl+Drop / Shift+Drop", "From Explorer: copy / move here"),
+        ]),
+        new("Commands", "The command line runs in PowerShell by default; see Commands → Settings.",
+        [
+            S("Ctrl+D", "Most used folders"),
+            S("Alt+F7", "Search names and text in files"),
+            S("Ctrl+R", "Refresh"),
+            S("Ctrl+H", "Show hidden and system files"),
+            S("Ctrl+U", "Swap panels"),
+            S("Ctrl+.", "Other panel to this folder"),
+            S("Ctrl+Enter", "File name to the command line"),
+            S("F1", "This list"),
+        ]),
+        new("Viewer (F3)", null,
+        [
+            S("1 / 3", "Text / hex"),
+            S("W", "Word wrap"),
+            S("Ctrl+F / F3", "Find / find next"),
+            S("N / P", "Next / previous file"),
+            S("Esc", "Close"),
+        ]),
+    ];
+
+    public static IEnumerable<ShortcutGroup> All => Left.Concat(Right);
+
+    /// <summary>"Ctrl+Shift+A" → ["Ctrl", "Shift", "A"]; "Num +" stays one key.</summary>
+    public static string[] SplitCombo(string combo) => Joiner().Split(combo);
+
+    [GeneratedRegex(@"(?<=\S)\+(?=\S)")]
+    private static partial Regex Joiner();
+
+    /// <summary>A stand-alone, printable HTML page of the list, for a browser window or Print → Save as PDF.</summary>
+    public static string ToHtml()
+    {
+        static string E(string s) => WebUtility.HtmlEncode(s);
+
+        static void Column(StringBuilder sb, IEnumerable<ShortcutGroup> groups)
+        {
+            sb.Append("<div class=\"col\">");
+            foreach (var g in groups)
+            {
+                sb.Append("<section><h2>").Append(E(g.Title)).Append("</h2><table>");
+                foreach (var item in g.Items)
+                {
+                    sb.Append("<tr><td class=\"keys\">");
+                    sb.Append(string.Join("<span class=\"or\">or</span>", item.Keys.Select(alt =>
+                        "<span class=\"combo\">" +
+                        string.Join("<span class=\"plus\">+</span>", SplitCombo(alt).Select(k => $"<kbd>{E(k)}</kbd>")) +
+                        "</span>")));
+                    sb.Append("</td><td>").Append(E(item.Description)).Append("</td></tr>");
+                }
+                sb.Append("</table>");
+                if (g.Note != null) sb.Append("<p class=\"note\">").Append(E(g.Note)).Append("</p>");
+                sb.Append("</section>");
+            }
+            sb.Append("</div>");
+        }
+
+        var sb = new StringBuilder();
+        sb.Append($$"""
+            <!DOCTYPE html>
+            <html lang="en"><head><meta charset="utf-8">
+            <title>Kreaton Commander – keyboard shortcuts</title>
+            <style>
+              :root { --indigo: #2B3A9E; --gold: #F2B21B; --ink: #1F2430; --soft: #5B6475; --line: #E3E6EE; }
+              * { box-sizing: border-box; }
+              body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; color: var(--ink); background: #F4F5F9; }
+              header { background: linear-gradient(120deg, #1E2A78, #2F55D4); color: #fff; padding: 22px 32px; border-bottom: 4px solid var(--gold); }
+              header h1 { margin: 0; font-size: 24px; font-weight: 600; }
+              header p { margin: 4px 0 0; opacity: .8; }
+              main { display: flex; gap: 22px; padding: 22px 32px 32px; align-items: flex-start; }
+              .col { flex: 1; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+              section { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; break-inside: avoid; }
+              h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--indigo); }
+              table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+              td { padding: 5px 0; vertical-align: middle; border-top: 1px solid #F0F1F5; }
+              tr:first-child td { border-top: none; }
+              td.keys { width: 47%; padding-right: 14px; }
+              .combo { white-space: nowrap; display: inline-block; margin: 1px 0; }
+              kbd { display: inline-block; min-width: 26px; padding: 1px 7px; text-align: center; font: 600 12px/20px "Segoe UI", sans-serif;
+                    background: #fff; border: 1px solid #C9CED8; border-bottom-width: 2px; border-radius: 5px; color: var(--ink); }
+              .plus { margin: 0 3px; color: var(--soft); }
+              .or { margin: 0 6px; color: var(--soft); font-size: 12px; }
+              .note { margin: 8px 0 0; color: var(--soft); font-size: 12.5px; }
+              @media (max-width: 760px) { main { flex-direction: column; } }
+              @media print { body { background: #fff; } header { background: none; color: var(--ink); border-bottom-color: var(--ink); }
+                             main { padding: 12px 0; } section { border-color: #ccc; } }
+            </style></head>
+            <body>
+            <header><h1>Kreaton Commander – keyboard shortcuts</h1><p>v{{E(BuildInfo.Version)}} · Everything is also in the menus.</p></header>
+            <main>
+            """);
+        Column(sb, Left);
+        Column(sb, Right);
+        sb.Append("</main></body></html>");
+        return sb.ToString();
+    }
+}

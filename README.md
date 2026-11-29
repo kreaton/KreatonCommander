@@ -62,7 +62,7 @@ To get a newer version later, open **Help → Check for updates**. While the app
 | Show hidden files / refresh | Ctrl+H / Ctrl+R |
 | Properties | Alt+Enter |
 
-Press **F1** in the app for the full list. Everything is also in the menus.
+Press **F1** in the app for the full list. It opens in its own window that can stay beside the app, and **Open in browser** turns it into a page you can keep in a tab, print or save as PDF. Everything is also in the menus.
 
 ## Good to know
 
@@ -70,7 +70,7 @@ Press **F1** in the app for the full list. Everything is also in the menus.
 - Space on a folder calculates its size.
 - Panels refresh by themselves when files change on disk.
 - Your tabs, window position, settings and most used folders are kept in `%AppData%\KreatonCommander\settings.json`.
-- The version is at the bottom right of the window. Hover over it, or open **Help → About**, to see the build time and commit.
+- The **ⓘ** button at the top right opens About, with **Check for updates** and the keyboard shortcuts. The version is also at the bottom right of the window; hover over it to see the build time and commit.
 
 ---
 
