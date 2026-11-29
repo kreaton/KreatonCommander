@@ -89,26 +89,38 @@ static Visual Design(int size)
         canvas.Children.Add(gloss);
     }
 
-    // The K: a white stem, a gold arm that ends in an arrow (moving files to the other panel)
-    // and a sweeping lower leg.
+    // The K as one solid letter in one warm gold gradient: the stem, an upper arm that ends in an
+    // arrow (moving files to the other panel) and a straight lower leg branching off the arm.
     var letter = new System.Windows.Controls.Canvas { Width = 256, Height = 256 };
-    var white = Gradient("#FFFFFF", "#DCE6FF", 90);
-    var gold = Gradient("#FDE68A", "#F59E0B", 60);
-    var amber = Gradient("#FBBF24", "#EA580C", 70);
+    var gold = new LinearGradientBrush
+    {
+        StartPoint = new Point(0, 0), EndPoint = new Point(0.35, 1),
+        GradientStops =
+        [
+            new GradientStop((Color)ColorConverter.ConvertFromString("#FEF3C7"), 0),
+            new GradientStop((Color)ColorConverter.ConvertFromString("#FBBF24"), 0.45),
+            new GradientStop((Color)ColorConverter.ConvertFromString("#EA8A0C"), 1)
+        ]
+    };
 
-    letter.Children.Add(new System.Windows.Shapes.Path { Fill = white, Data = Poly(62, 46, 106, 46, 106, 210, 62, 210) });
-    // Upper arm with arrow head pointing up-right.
+    var stem = Poly(62, 46, 106, 46, 106, 210, 62, 210);
+    // Upper arm: a thick diagonal from the stem with an arrow head pointing up-right.
+    var arm = Poly(100, 125, 158, 74, 140, 58, 212, 42, 196, 114, 180, 98, 100, 170);
+    // Lower leg: a straight stroke from the underside of the arm down to the baseline.
+    var leg = Poly(122, 150, 152, 123, 210, 210, 160, 210);
+    Geometry k = new CombinedGeometry(GeometryCombineMode.Union,
+        new CombinedGeometry(GeometryCombineMode.Union, stem, arm), leg);
+    k = k.GetFlattenedPathGeometry();
+
     letter.Children.Add(new System.Windows.Shapes.Path
     {
         Fill = gold,
-        Data = Poly(106, 120, 158, 74, 140, 58, 212, 42, 196, 114, 180, 98, 106, 164)
+        Data = k,
+        // A thin darker edge keeps the shape crisp against the blue at small sizes.
+        Stroke = new SolidColorBrush(Color.FromArgb(size >= 32 ? (byte)90 : (byte)0, 0x9A, 0x34, 0x12)),
+        StrokeThickness = 2,
+        StrokeLineJoin = PenLineJoin.Round
     });
-    // Lower leg, a curved sweep down to the right.
-    var leg = new PathFigure { StartPoint = new Point(118, 140), IsClosed = true };
-    leg.Segments.Add(new BezierSegment(new Point(150, 150), new Point(176, 176), new Point(200, 210), true));
-    leg.Segments.Add(new LineSegment(new Point(150, 210), true));
-    leg.Segments.Add(new BezierSegment(new Point(136, 188), new Point(122, 176), new Point(106, 170), true));
-    letter.Children.Add(new System.Windows.Shapes.Path { Fill = amber, Data = new PathGeometry([leg]) });
 
     if (size >= 32)
         letter.Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 14, ShadowDepth = 5, Opacity = 0.45, Direction = 300 };
