@@ -51,7 +51,7 @@
             <TextBlock x:Name="FreeSpaceText" VerticalAlignment="Center" Margin="8,0" Foreground="#666"/>
         </DockPanel>
 
-        <TextBox x:Name="PathBox" DockPanel.Dock="Top" Padding="4,3" BorderThickness="0"
+        <TextBox x:Name="PathBox" DockPanel.Dock="Top" Padding="6,4" BorderThickness="0"
                  FontWeight="SemiBold" KeyDown="PathBox_KeyDown"/>
 
         <!-- Ctrl+F: show only names containing the typed text -->

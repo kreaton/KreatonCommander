@@ -66,9 +66,21 @@ public sealed class FilesDroppedEventArgs(IReadOnlyList<string> files, string ta
 /// </summary>
 public partial class FilePanel : UserControl
 {
-    private static readonly Brush ActiveHeader = new SolidColorBrush(Color.FromRgb(0xCC, 0xE4, 0xF7));
-    private static readonly Brush InactiveHeader = new SolidColorBrush(Color.FromRgb(0xEE, 0xEE, 0xEE));
-    private static readonly Brush ArchiveHeader = new SolidColorBrush(Color.FromRgb(0xFF, 0xF1, 0xC9));
+    // Path bar: the active panel's is solid and bold, the other's pale with grey text
+    private static readonly Brush ActiveHeader = Frozen(0x2F, 0x55, 0xD4);
+    private static readonly Brush ActiveHeaderText = Brushes.White;
+    private static readonly Brush InactiveHeader = Frozen(0xEC, 0xEE, 0xF2);
+    private static readonly Brush InactiveHeaderText = Frozen(0x6B, 0x72, 0x80);
+    private static readonly Brush ActiveArchiveHeader = Frozen(0xE0, 0x9A, 0x10);
+    private static readonly Brush ArchiveHeader = Frozen(0xFF, 0xF1, 0xC9);
+    private static readonly Brush ActiveArchiveHeaderText = Frozen(0x2B, 0x1A, 0x00);
+
+    private static Brush Frozen(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
 
     /// <summary>Panel a drag started from (drag and drop is synchronous, so a static is enough).</summary>
     private static FilePanel? _dragSource;
@@ -144,8 +156,15 @@ public partial class FilePanel : UserControl
         }
     }
 
-    private void UpdateHeader() =>
-        PathBox.Background = InArchive ? ArchiveHeader : _isActive ? ActiveHeader : InactiveHeader;
+    private void UpdateHeader()
+    {
+        PathBox.Background = InArchive
+            ? (_isActive ? ActiveArchiveHeader : ArchiveHeader)
+            : (_isActive ? ActiveHeader : InactiveHeader);
+        PathBox.Foreground = !_isActive ? InactiveHeaderText : InArchive ? ActiveArchiveHeaderText : ActiveHeaderText;
+        PathBox.CaretBrush = PathBox.Foreground;
+        PathBox.SelectionBrush = _isActive && !InArchive ? Brushes.White : null;
+    }
 
     /// <summary>Marked items, or the item under the cursor when nothing is marked.</summary>
     public IReadOnlyList<FileItem> GetSelectedOrCurrent()
