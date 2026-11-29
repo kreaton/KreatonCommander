@@ -40,6 +40,7 @@ To get a newer version later, open **Help → Check for updates**. While the app
 - **Compare files** (Ctrl+Shift+C) compares the file selected in the left panel with the one in the right panel. *By line* shows the two side by side with changed, removed and added lines coloured, and F8 jumps to the next difference. *By content* compares the bytes and tells you whether the files are identical, or where they first differ.
 - When both panels show the same folder, both path bars turn red-ish and say *(Same directory)*.
 - Right-click the drive list for the drive's Windows properties.
+- The **Network** menu connects (maps) and disconnects network drives and shares the active folder. Network drives are in the drive list with their share (`\\server\share`); a mapped drive that is not reachable shows as *disconnected*, and choosing it reconnects it.
 - **Ctrl+D** lists the 16 folders you use most, with keys 1–9, 0 and A–F. Pin a folder to keep it in place, or drag it to a new position, which pins it there. Click the pin again to unpin it.
 - **Command line** at the bottom runs in PowerShell by default; the note to its right shows which program runs it (click it to change). Its dropdown, or Up/Down, has the last 10 commands. The shell, its arguments and the F4 editor are set in **Commands → Settings**.
 - **Start with Windows**: tick it in **Commands → Settings** to open Kreaton Commander when you sign in. Uninstalling removes it again.

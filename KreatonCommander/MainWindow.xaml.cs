@@ -236,6 +236,9 @@ public partial class MainWindow : Window
             case "Explorer": Start("explorer.exe", $"\"{_active.RealFolder}\""); break;
             case "Terminal": Start(_settings.CommandShell, "", _active.RealFolder); break;
             case "Settings": await EditSettingsAsync(); break;
+            case "NetConnect": await NetworkDialogAsync(connect: true); break;
+            case "NetDisconnect": await NetworkDialogAsync(connect: false); break;
+            case "NetShare": ShareFolder(); break;
             case "Help": ShowShortcuts(); break;
             case "About": ShowAbout(); break;
             case "Update": await CheckForUpdatesAsync(this); break;
@@ -250,6 +253,29 @@ public partial class MainWindow : Window
                     string.Equals(Path.TrimEndingDirectorySeparator(LeftPanel.CurrentPath),
                                   Path.TrimEndingDirectorySeparator(RightPanel.CurrentPath), StringComparison.OrdinalIgnoreCase);
         LeftPanel.SameAsOther = RightPanel.SameAsOther = same;
+    }
+
+    // ------------------------------------------------------------------ network
+
+    private async Task NetworkDialogAsync(bool connect)
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        bool changed = connect ? Network.Connect(hwnd) : Network.Disconnect(hwnd);
+        if (!changed) return;
+        await LeftPanel.ReloadDrivesAsync();
+        await RightPanel.ReloadDrivesAsync();
+    }
+
+    private void ShareFolder()
+    {
+        if (WarnIfArchive(_active)) return;
+        var folder = _active.RealFolder;
+        if (folder.StartsWith(@"\\") || Network.GetConnection(Path.GetPathRoot(folder) ?? "").Remote != null)
+        {
+            Warn("This folder is already on the network. Share folders that are on this computer's own drives.");
+            return;
+        }
+        Network.ShowSharing(new WindowInteropHelper(this).Handle, folder);
     }
 
     private bool WarnIfArchive(FilePanel panel)

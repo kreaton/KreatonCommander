@@ -15,7 +15,8 @@ using KreatonCommander.Services;
 
 namespace KreatonCommander.Controls;
 
-public sealed record DriveEntry(string Root, string Display);
+/// <summary>A drive in the drive list. <see cref="Disconnected"/>: a mapped network drive that isn't reachable now.</summary>
+public sealed record DriveEntry(string Root, string Display, bool Disconnected = false);
 
 /// <summary>One tab of a panel: just a remembered location.</summary>
 public sealed class PanelTab : INotifyPropertyChanged
@@ -463,11 +464,29 @@ public partial class FilePanel : UserControl
         var drives = new List<DriveEntry>();
         foreach (var d in DriveInfo.GetDrives())
         {
+            if (d.DriveType == DriveType.Network)
+            {
+                // Show the share, and don't touch the drive itself (an unreachable server would make us wait)
+                var (remote, connected) = Network.GetConnection(d.Name);
+                var text = remote ?? "Network";
+                if (!connected && remote != null) text += " – disconnected";
+                drives.Add(new DriveEntry(d.Name, $"{d.Name.TrimEnd('\\')}  [{text}]", !connected && remote != null));
+                continue;
+            }
             string label = "";
             try { if (d.IsReady) label = d.VolumeLabel; } catch { }
             if (string.IsNullOrEmpty(label)) label = d.DriveType.ToString();
             drives.Add(new DriveEntry(d.Name, $"{d.Name.TrimEnd('\\')}  [{label}]"));
         }
+        // Remembered network drives that are unreachable now aren't in DriveInfo's list: add them in order
+        var known = new HashSet<string>(drives.Select(d => d.Root), StringComparer.OrdinalIgnoreCase);
+        foreach (var (root, remote) in Network.DisconnectedDrives(known))
+            drives.Add(new DriveEntry(root, $"{root.TrimEnd('\\')}  [{remote} – disconnected]", true));
+        drives.Sort((a, b) => string.Compare(a.Root, b.Root, StringComparison.OrdinalIgnoreCase));
+
+        // Unchanged: keep the list (replacing it while the dropdown opens leaves the dropdown too narrow)
+        if (DriveCombo.ItemsSource is List<DriveEntry> current && current.SequenceEqual(drives)) return;
+
         _suppressDriveChange = true;
         DriveCombo.ItemsSource = drives;
         _suppressDriveChange = false;
@@ -511,19 +530,58 @@ public partial class FilePanel : UserControl
     {
         LoadDrives();
         UpdateDriveCombo();
+        WidenDropDown();
+    }
+
+    /// <summary>Makes the open drive list as wide as its longest entry (network shares are long).</summary>
+    private void WidenDropDown()
+    {
+        if (DriveCombo.Template.FindName("PART_Popup", DriveCombo) is not System.Windows.Controls.Primitives.Popup { Child: FrameworkElement child }
+            || DriveCombo.ItemsSource is not List<DriveEntry> drives) return;
+        var typeface = new Typeface(DriveCombo.FontFamily, DriveCombo.FontStyle, DriveCombo.FontWeight, DriveCombo.FontStretch);
+        double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        double widest = drives.Count == 0 ? 0 : drives.Max(d => new FormattedText(d.Display,
+            System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, typeface, DriveCombo.FontSize,
+            Brushes.Black, dpi).WidthIncludingTrailingWhitespace);
+        child.MinWidth = Math.Max(DriveCombo.ActualWidth, widest + 30);
     }
 
     private void DriveCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressDriveChange || DriveCombo.SelectedItem is not DriveEntry d) return;
-        if (!DriveCombo.IsDropDownOpen) _ = NavigateAsync(d.Root, focus: true);
+        if (!DriveCombo.IsDropDownOpen) _ = GoToDriveAsync(d);
+    }
+
+    /// <summary>Opens a drive; a disconnected network drive is reconnected first (Windows may ask for a password).</summary>
+    private async Task GoToDriveAsync(DriveEntry d)
+    {
+        if (d.Disconnected)
+        {
+            var owner = new System.Windows.Interop.WindowInteropHelper(Window.GetWindow(this)).Handle;
+            Mouse.OverrideCursor = Cursors.Wait;
+            int error;
+            try { error = Network.Reconnect(owner, d.Root); }
+            finally { Mouse.OverrideCursor = null; }
+            if (error != 0)
+            {
+                if (error != 1223)   // 1223: the user cancelled the password prompt
+                    MessageBox.Show(Window.GetWindow(this),
+                        $"Couldn't reconnect {d.Display}:\n{new System.ComponentModel.Win32Exception(error).Message}",
+                        "Network drive", MessageBoxButton.OK, MessageBoxImage.Warning);
+                UpdateDriveCombo();
+                FocusList();
+                return;
+            }
+            LoadDrives();
+        }
+        await NavigateAsync(d.Root, focus: true);
     }
 
     private void DriveCombo_DropDownClosed(object? sender, EventArgs e)
     {
         if (DriveCombo.SelectedItem is DriveEntry d &&
             !string.Equals(Path.GetPathRoot(RealFolder), d.Root, StringComparison.OrdinalIgnoreCase))
-            _ = NavigateAsync(d.Root, focus: true);
+            _ = GoToDriveAsync(d);
         else
             FocusList();
     }

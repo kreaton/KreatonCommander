@@ -65,6 +65,15 @@
                 <Separator/>
                 <MenuItem Header="Se_ttings..." Tag="Settings" Click="Cmd_Click"/>
             </MenuItem>
+            <MenuItem Header="_Network">
+                <MenuItem Header="_Connect network drive..." Tag="NetConnect" Click="Cmd_Click"
+                          ToolTip="Map a shared folder on the network to a drive letter (Windows' Map Network Drive)"/>
+                <MenuItem Header="_Disconnect network drive..." Tag="NetDisconnect" Click="Cmd_Click"
+                          ToolTip="Remove a mapped network drive"/>
+                <Separator/>
+                <MenuItem Header="_Share this folder..." Tag="NetShare" Click="Cmd_Click"
+                          ToolTip="Share the active panel's folder on the network (the folder's Sharing properties)"/>
+            </MenuItem>
             <MenuItem Header="_Help">
                 <MenuItem Header="_Keyboard shortcuts" InputGestureText="F1" Tag="Help" Click="Cmd_Click"/>
                 <Separator/>
