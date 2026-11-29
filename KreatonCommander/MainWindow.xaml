@@ -95,9 +95,12 @@
         <DockPanel DockPanel.Dock="Bottom" Margin="4,2">
             <TextBlock x:Name="VersionStatus" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,2,0"
                        Foreground="#888" Cursor="Hand" MouseLeftButtonUp="VersionStatus_Click"/>
+            <TextBlock x:Name="ShellNote" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
+                       Foreground="#2B3A9E" Cursor="Hand" MouseLeftButtonUp="ShellNote_Click"
+                       ToolTip="The program that runs the command line. Click to change it in Settings."/>
             <TextBlock x:Name="CmdPathText" VerticalAlignment="Center" Margin="0,0,4,0" Foreground="#444"/>
-            <TextBox x:Name="CmdBox" Padding="2" KeyDown="CmdBox_KeyDown"
-                     ToolTip="Command line: runs in the active folder with the shell from Settings (PowerShell by default). 'cd path' changes folder. Ctrl+Enter in a panel inserts the file name."/>
+            <ComboBox x:Name="CmdBox" IsEditable="True" IsTextSearchEnabled="False" PreviewKeyDown="CmdBox_KeyDown"
+                      ToolTip="Command line: runs in the active folder with the shell shown on the right. 'cd path' changes folder. The list (or Up/Down) has the last 10 commands. Ctrl+Enter in a panel inserts the file name."/>
         </DockPanel>
 
         <Grid Margin="2">

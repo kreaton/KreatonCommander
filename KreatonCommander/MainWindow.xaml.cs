@@ -80,6 +80,8 @@ public partial class MainWindow : Window
             p.FilesDropped += OnFilesDropped;
         }
 
+        UpdateShellNote();
+        LoadCommandHistory();
         Loaded += async (_, _) =>
         {
             await LeftPanel.InitTabsAsync(StartTabs(_settings.LeftTabs, _settings.LeftPath), _settings.LeftActiveTab);
@@ -617,6 +619,7 @@ public partial class MainWindow : Window
     {
         bool hidden = _settings.ShowHidden;
         if (!SettingsDialog.Edit(this, _settings)) return;
+        UpdateShellNote();
         if (hidden != _settings.ShowHidden) await SetShowHiddenAsync(_settings.ShowHidden);
         _active.FocusList();
     }
@@ -635,19 +638,64 @@ public partial class MainWindow : Window
         CmdBox.Text = (CmdBox.Text.Length > 0 && !CmdBox.Text.EndsWith(' ') ? CmdBox.Text + " " : CmdBox.Text) + name + " ";
     }
 
+    private const int CommandHistorySize = 10;
+
+    private void LoadCommandHistory()
+    {
+        CmdBox.ItemsSource = null;
+        CmdBox.ItemsSource = _settings.CommandHistory.ToList();
+    }
+
+    /// <summary>Puts a command first in the history (once), keeping the last 10.</summary>
+    private void RememberCommand(string command)
+    {
+        var list = _settings.CommandHistory;
+        list.RemoveAll(c => c.Equals(command, StringComparison.Ordinal));
+        list.Insert(0, command);
+        if (list.Count > CommandHistorySize) list.RemoveRange(CommandHistorySize, list.Count - CommandHistorySize);
+        LoadCommandHistory();
+    }
+
+    /// <summary>Shows which program runs the command line, e.g. "PowerShell 7".</summary>
+    private void UpdateShellNote()
+    {
+        var shell = _settings.CommandShell;
+        var exe = Path.GetFileName(shell.Trim('"'));
+        ShellNote.Text = "→ " + exe.ToLowerInvariant() switch
+        {
+            "pwsh.exe" or "pwsh" => "PowerShell 7",
+            "powershell.exe" or "powershell" => "Windows PowerShell",
+            "cmd.exe" or "cmd" => "Command Prompt (cmd)",
+            "wsl.exe" or "wsl" => "WSL",
+            "bash.exe" or "bash" => "Bash",
+            _ => exe,
+        };
+        ShellNote.ToolTip = $"The command line runs with {shell} {_settings.CommandArguments}\nClick to change it in Settings.";
+    }
+
+    private async void ShellNote_Click(object sender, MouseButtonEventArgs e) => await EditSettingsAsync();
+
     private void CmdBox_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape)
         {
-            CmdBox.Clear();
+            if (CmdBox.IsDropDownOpen)
+            {
+                CmdBox.IsDropDownOpen = false;
+                e.Handled = true;
+                return;
+            }
+            CmdBox.Text = "";
             _active.FocusList();
             e.Handled = true;
             return;
         }
         if (e.Key != Key.Enter) return;
         e.Handled = true;
+        CmdBox.IsDropDownOpen = false;
         var text = CmdBox.Text.Trim();
         if (text.Length == 0) return;
+        RememberCommand(text);
 
         if (text.Equals("cd", StringComparison.OrdinalIgnoreCase) || text.StartsWith("cd ", StringComparison.OrdinalIgnoreCase))
         {
@@ -660,7 +708,8 @@ public partial class MainWindow : Window
             RunInShell(text);
             _active.FocusList();
         }
-        CmdBox.Clear();
+        CmdBox.SelectedIndex = -1;
+        CmdBox.Text = "";
     }
 
     /// <summary>Runs the typed command with the configured shell (PowerShell by default).</summary>
