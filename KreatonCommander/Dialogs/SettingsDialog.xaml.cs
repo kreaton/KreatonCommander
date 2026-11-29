@@ -16,6 +16,7 @@ public partial class SettingsDialog : Window
         ArgsBox.Text = settings.CommandArguments;
         EditorBox.Text = settings.Editor;
         HiddenCheck.IsChecked = settings.ShowHidden;
+        StartupCheck.IsChecked = Startup.IsEnabled;
     }
 
     /// <summary>Edits the settings in place; true when OK was pressed.</summary>
@@ -41,6 +42,14 @@ public partial class SettingsDialog : Window
         _settings.Editor = string.IsNullOrWhiteSpace(EditorBox.Text) ? "notepad.exe" : EditorBox.Text.Trim();
         _settings.ShowHidden = HiddenCheck.IsChecked == true;
         _settings.Save();
+        try
+        {
+            if (StartupCheck.IsChecked == true || Startup.IsEnabled) Startup.Set(StartupCheck.IsChecked == true);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Couldn't change starting with Windows: " + ex.Message, Title);
+        }
         DialogResult = true;
     }
 }

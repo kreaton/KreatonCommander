@@ -41,6 +41,7 @@ To get a newer version later, open **Help → Check for updates**. While the app
 - Right-click the drive list for the drive's Windows properties.
 - **Ctrl+D** lists the 16 folders you use most, with keys 1–9, 0 and A–F. Pin a folder to keep it in place, or drag it to a new position, which pins it there. Click the pin again to unpin it.
 - **Command line** at the bottom runs in PowerShell by default. The shell, its arguments and the F4 editor are set in **Commands → Settings**.
+- **Start with Windows**: tick it in **Commands → Settings** to open Kreaton Commander when you sign in. Uninstalling removes it again.
 - **USB drives** show up in the drive list as soon as they're plugged in.
 
 ## Shortcuts
