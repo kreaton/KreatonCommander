@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Windows.Media;
 using KreatonCommander.Services;
 
 namespace KreatonCommander.Models;
@@ -44,6 +45,31 @@ public sealed class FileItem : INotifyPropertyChanged
     public bool IsParent { get; }
     public DateTime Modified { get; }
     public FileAttributes Attributes { get; }
+
+    /// <summary>Set for entries inside a zip: the archive file on disk.</summary>
+    public string? ArchiveFile { get; init; }
+
+    /// <summary>Entry name inside the archive ("dir/file.txt", folders end with "/").</summary>
+    public string? EntryName { get; init; }
+
+    public bool IsArchiveEntry => ArchiveFile != null;
+
+    private ImageSource? _icon;
+    private bool _iconLoaded;
+
+    /// <summary>Windows shell icon, loaded on first use (only rows that become visible ask for it).</summary>
+    public ImageSource? Icon
+    {
+        get
+        {
+            if (!_iconLoaded && !IsParent)
+            {
+                _iconLoaded = true;
+                _icon = ShellIcons.Get(FullPath, IsDirectory, IsArchiveEntry);
+            }
+            return _icon;
+        }
+    }
 
     public bool IsHidden => !IsParent && (Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0;
 

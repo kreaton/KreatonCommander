@@ -1,9 +1,13 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Threading;
 using KreatonCommander.Controls;
 using KreatonCommander.Dialogs;
 using KreatonCommander.Models;
@@ -15,7 +19,12 @@ namespace KreatonCommander;
 
 public partial class MainWindow : Window
 {
+    private const int WM_DEVICECHANGE = 0x0219;
+    private const int DBT_DEVICEARRIVAL = 0x8000;
+    private const int DBT_DEVICEREMOVECOMPLETE = 0x8004;
+
     private readonly AppSettings _settings;
+    private readonly DispatcherTimer _driveTimer;
     private FilePanel _active;
     private SearchWindow? _search;
 
@@ -38,27 +47,65 @@ public partial class MainWindow : Window
         }
         if (_settings.Maximized) WindowState = WindowState.Maximized;
 
+        // Drive arrival/removal messages come in bursts; reload the drive lists once they settle.
+        _driveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+        _driveTimer.Tick += async (_, _) =>
+        {
+            _driveTimer.Stop();
+            await LeftPanel.ReloadDrivesAsync();
+            await RightPanel.ReloadDrivesAsync();
+        };
+
         ShowHiddenMenu.IsChecked = _settings.ShowHidden;
         foreach (var p in new[] { LeftPanel, RightPanel })
         {
             p.ShowHidden = _settings.ShowHidden;
             p.PanelActivated += (s, _) => SetActive((FilePanel)s!);
             p.PathChanged += (s, _) => { if (s == _active) UpdateCmdPath(); };
-            p.CommandRequested += (_, cmd) => Execute(cmd);
+            p.Navigated += (_, path) => _settings.RecordVisit(path);
+            p.CommandRequested += (s, cmd) => { SetActive((FilePanel)s!); Execute(cmd); };
+            p.FilesDropped += OnFilesDropped;
         }
 
         Loaded += async (_, _) =>
         {
-            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            await LeftPanel.NavigateAsync(ValidOr(_settings.LeftPath, home), focus: false);
-            await RightPanel.NavigateAsync(ValidOr(_settings.RightPath, home), focus: false);
+            await LeftPanel.InitTabsAsync(StartTabs(_settings.LeftTabs, _settings.LeftPath), _settings.LeftActiveTab);
+            await RightPanel.InitTabsAsync(StartTabs(_settings.RightTabs, _settings.RightPath), _settings.RightActiveTab);
             SetActive(LeftPanel);
             LeftPanel.FocusList();
         };
     }
 
-    private static string ValidOr(string? path, string fallback) =>
-        !string.IsNullOrEmpty(path) && Directory.Exists(path) ? path : fallback;
+    private static List<string> StartTabs(List<string>? tabs, string? legacyPath)
+    {
+        var list = (tabs ?? (legacyPath != null ? [legacyPath] : []))
+            .Where(p => !string.IsNullOrEmpty(p) && (Directory.Exists(p) || Archive.TrySplit(p, out _, out _)))
+            .ToList();
+        if (list.Count == 0) list.Add(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        return list;
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WndProc);
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        // Owner-drawn shell submenus ("Send to", "Open with") need their messages forwarded.
+        if (ShellContextMenu.HandleWindowMessage(msg, wParam, lParam, out var result))
+        {
+            handled = true;
+            return result;
+        }
+        if (msg == WM_DEVICECHANGE && (wParam == DBT_DEVICEARRIVAL || wParam == DBT_DEVICEREMOVECOMPLETE))
+        {
+            _driveTimer.Stop();
+            _driveTimer.Start();
+        }
+        return IntPtr.Zero;
+    }
 
     private FilePanel Other => _active == LeftPanel ? RightPanel : LeftPanel;
 
@@ -70,7 +117,10 @@ public partial class MainWindow : Window
         UpdateCmdPath();
     }
 
-    private void UpdateCmdPath() => CmdPathText.Text = _active.CurrentPath + ">";
+    private void UpdateCmdPath() => CmdPathText.Text = _active.RealFolder + ">";
+
+    private static string AsFolderTarget(string path) =>
+        path.EndsWith(Path.DirectorySeparatorChar) ? path : path + Path.DirectorySeparatorChar;
 
     // ------------------------------------------------------------------ keyboard
 
@@ -80,6 +130,7 @@ public partial class MainWindow : Window
         var mods = Keyboard.Modifiers;
         bool inText = Keyboard.FocusedElement is TextBox;
         const ModifierKeys none = ModifierKeys.None;
+        const ModifierKeys ctrlShift = ModifierKeys.Control | ModifierKeys.Shift;
 
         string? cmd = (key, mods) switch
         {
@@ -97,6 +148,11 @@ public partial class MainWindow : Window
             (Key.Delete, none) when !inText => "Delete",
             (Key.Delete, ModifierKeys.Shift) when !inText => "DeletePermanent",
             (Key.Tab, none) when !inText => "SwitchPanel",
+            (Key.Tab, ModifierKeys.Control) => "NextTab",
+            (Key.Tab, ctrlShift) => "PrevTab",
+            (Key.T, ModifierKeys.Control) => "NewTab",
+            (Key.W, ModifierKeys.Control) => "CloseTab",
+            (Key.D, ModifierKeys.Control) => "Hotlist",
             (Key.F1, ModifierKeys.Alt) => "DriveLeft",
             (Key.F2, ModifierKeys.Alt) => "DriveRight",
             (Key.R, ModifierKeys.Control) => "Refresh",
@@ -131,52 +187,69 @@ public partial class MainWindow : Window
             case "DeletePermanent": await DeleteAsync(permanent: true); break;
             case "Search": OpenSearch(); break;
             case "SwitchPanel": Other.FocusList(); break;
+            case "NewTab": _active.NewTab(); break;
+            case "CloseTab": _active.CloseTab(); break;
+            case "NextTab": _active.NextTab(1); break;
+            case "PrevTab": _active.NextTab(-1); break;
+            case "Hotlist": ShowHotlist(); break;
             case "DriveLeft": LeftPanel.OpenDriveList(); break;
             case "DriveRight": RightPanel.OpenDriveList(); break;
             case "Refresh": await _active.RefreshAsync(focus: true); break;
-            case "ToggleHidden": await ToggleHiddenAsync(); break;
+            case "ToggleHidden": await SetShowHiddenAsync(!_settings.ShowHidden); break;
             case "Swap": await SwapAsync(); break;
             case "SameFolder": await Other.NavigateAsync(_active.CurrentPath, _active.CurrentItem?.Name, focus: false); break;
             case "ClipCopy": ClipboardSet(cut: false); break;
             case "ClipCut": ClipboardSet(cut: true); break;
             case "ClipPaste": await PasteAsync(); break;
             case "NameToCmd": NameToCommandLine(); break;
-            case "Properties": if (_active.CurrentItem is { } it) Native.ShowProperties(it.FullPath); break;
+            case "Properties":
+                if (_active.CurrentItem is { IsArchiveEntry: false } it) Native.ShowProperties(it.FullPath);
+                break;
             case "MarkAll": _active.MarkAll(true); break;
             case "UnmarkAll": _active.MarkAll(false); break;
             case "MarkPattern": _active.MarkByPattern(true); break;
             case "UnmarkPattern": _active.MarkByPattern(false); break;
             case "InvertMarks": _active.InvertMarks(); break;
-            case "Explorer": Start("explorer.exe", $"\"{_active.CurrentPath}\""); break;
-            case "Cmd": Start("cmd.exe", "", _active.CurrentPath); break;
+            case "Explorer": Start("explorer.exe", $"\"{_active.RealFolder}\""); break;
+            case "Terminal": Start(_settings.CommandShell, "", _active.RealFolder); break;
+            case "Settings": await EditSettingsAsync(); break;
             case "Help": ShowHelp(); break;
             case "Exit": Close(); break;
         }
+    }
+
+    private bool WarnIfArchive(FilePanel panel)
+    {
+        if (!panel.InArchive) return false;
+        Warn("Archives are read-only: files can be viewed and copied out (F5), but not changed.");
+        return true;
     }
 
     // ------------------------------------------------------------------ view / edit / search
 
     private void ViewCurrent()
     {
-        if (_active.CurrentItem is { IsDirectory: false } it)
-            new ViewerWindow(it.FullPath).Show();
+        if (_active.CurrentItem is not { IsDirectory: false } it) return;
+        var path = _active.ExtractForUse([it]).FirstOrDefault();
+        if (path != null) new ViewerWindow(path).Show();
     }
 
     private void EditCurrent()
     {
-        if (_active.CurrentItem is { IsDirectory: false } it)
-            Start(_settings.Editor, $"\"{it.FullPath}\"", _active.CurrentPath);
+        if (_active.CurrentItem is not { IsDirectory: false } it) return;
+        var path = _active.ExtractForUse([it]).FirstOrDefault(); // archive entries: a temporary copy
+        if (path != null) Start(_settings.Editor, $"\"{path}\"", _active.RealFolder);
     }
 
     private void OpenSearch()
     {
         if (_search is { IsLoaded: true })
         {
-            _search.SetFolder(_active.CurrentPath);
+            _search.SetFolder(_active.RealFolder);
             _search.Activate();
             return;
         }
-        _search = new SearchWindow(_active.CurrentPath, GoToFile, path => new ViewerWindow(path).Show()) { Owner = this };
+        _search = new SearchWindow(_active.RealFolder, GoToFile, path => new ViewerWindow(path).Show()) { Owner = this };
         _search.Show();
     }
 
@@ -186,6 +259,45 @@ public partial class MainWindow : Window
         if (dir == null) return;
         Activate();
         await _active.NavigateAsync(dir, Path.GetFileName(path), focus: true);
+    }
+
+    // ------------------------------------------------------------------ most used folders (Ctrl+D)
+
+    private void ShowHotlist()
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = _active,
+            Placement = PlacementMode.Relative,
+            HorizontalOffset = 30,
+            VerticalOffset = 60
+        };
+        var folders = _settings.MostUsed(10)
+            .Where(f => Directory.Exists(f.Path) || Archive.TrySplit(f.Path, out _, out _))
+            .ToList();
+        if (folders.Count == 0)
+            menu.Items.Add(new MenuItem { Header = "(no folders visited yet)", IsEnabled = false });
+
+        for (int i = 0; i < folders.Count; i++)
+        {
+            var folder = folders[i];
+            var key = i == 9 ? "0" : (i + 1).ToString();
+            var item = new MenuItem
+            {
+                // "_1" makes the digit an access key; a literal underscore in a path is doubled.
+                Header = $"_{key}   {folder.Path.Replace("_", "__")}",
+                InputGestureText = $"{folder.Count}x"
+            };
+            item.Click += async (_, _) => await _active.NavigateAsync(folder.Path, focus: true);
+            menu.Items.Add(item);
+        }
+        menu.Items.Add(new Separator());
+        var clear = new MenuItem { Header = "_Clear list" };
+        clear.Click += (_, _) => { _settings.FolderVisits.Clear(); _settings.Save(); };
+        menu.Items.Add(clear);
+        menu.Closed += (_, _) => _active.FocusList();
+        menu.IsOpen = true;
+        if (menu.Items[0] is MenuItem first) first.Focus();
     }
 
     // ------------------------------------------------------------------ file operations
@@ -205,26 +317,53 @@ public partial class MainWindow : Window
     {
         var items = _active.GetSelectedOrCurrent();
         if (items.Count == 0) return;
-        string verb = move ? "Move" : "Copy";
+        if (move && WarnIfArchive(_active)) return;
+
+        string verb = _active.InArchive ? "Extract" : move ? "Move" : "Copy";
         var target = InputDialog.Ask(this, verb, $"{verb} {Describe(items)} to:",
-            Path.TrimEndingDirectorySeparator(Other.CurrentPath) + Path.DirectorySeparatorChar);
+            AsFolderTarget(Other.InArchive ? Other.RealFolder : Other.CurrentPath));
         if (string.IsNullOrWhiteSpace(target)) return;
 
         string fullTarget;
-        try { fullTarget = Path.GetFullPath(Path.Combine(_active.CurrentPath, target.Trim().Trim('"'))); }
+        try { fullTarget = Path.GetFullPath(Path.Combine(_active.RealFolder, target.Trim().Trim('"'))); }
         catch (Exception ex) { Warn(ex.Message); return; }
+        if (!Directory.Exists(fullTarget) && Archive.TrySplit(fullTarget, out _, out _))
+        {
+            Warn("Copying into archives is not supported yet.");
+            return;
+        }
 
-        var sources = items.Select(i => i.FullPath).ToList();
-        await RunWithProgressAsync(move ? "Moving" : "Copying",
-            (op, ct) => op.CopyOrMove(sources, fullTarget, move, ct));
+        if (_active.InArchive)
+        {
+            var archive = _active.ArchiveFile!;
+            var inner = _active.ArchiveInner;
+            var entries = items.Select(i => i.EntryName!).ToList();
+            await RunWithProgressAsync("Extracting", (op, ct) => op.ExtractFromArchive(archive, entries, inner, fullTarget, ct));
+        }
+        else
+        {
+            var sources = items.Select(i => i.FullPath).ToList();
+            await RunWithProgressAsync(move ? "Moving" : "Copying",
+                (op, ct) => op.CopyOrMove(sources, fullTarget, move, ct));
+        }
         _active.MarkAll(false);
+        await RefreshBothAsync();
+    }
+
+    private async void OnFilesDropped(object? sender, FilesDroppedEventArgs e)
+    {
+        if (sender is not FilePanel target) return;
+        var files = e.Files.ToList();
+        var folder = AsFolderTarget(e.TargetFolder);
+        await RunWithProgressAsync(e.Move ? "Moving" : "Copying", (op, ct) => op.CopyOrMove(files, folder, e.Move, ct));
+        SetActive(target);
         await RefreshBothAsync();
     }
 
     private async Task DeleteAsync(bool permanent)
     {
         var items = _active.GetSelectedOrCurrent();
-        if (items.Count == 0) return;
+        if (items.Count == 0 || WarnIfArchive(_active)) return;
         var msg = permanent
             ? $"Permanently delete {Describe(items)}?\n\nThis cannot be undone."
             : $"Delete {Describe(items)} (to the Recycle Bin)?";
@@ -238,6 +377,7 @@ public partial class MainWindow : Window
 
     private async Task NewFolderAsync()
     {
+        if (WarnIfArchive(_active)) return;
         var name = InputDialog.Ask(this, "New folder", "New folder name (use \\ for nested folders):", "");
         if (string.IsNullOrWhiteSpace(name)) return;
         name = name.Trim();
@@ -249,7 +389,7 @@ public partial class MainWindow : Window
 
     private async Task RenameAsync()
     {
-        if (_active.CurrentItem is not { IsParent: false } it) return;
+        if (_active.CurrentItem is not { IsParent: false } it || WarnIfArchive(_active)) return;
         var newName = InputDialog.Ask(this, "Rename", $"Rename \"{it.Name}\" to:", it.Name,
             it.IsDirectory || it.Ext.Length == 0 ? it.Name.Length : it.BaseName.Length);
         if (string.IsNullOrWhiteSpace(newName) || newName == it.Name) return;
@@ -309,8 +449,11 @@ public partial class MainWindow : Window
     {
         var items = _active.GetSelectedOrCurrent();
         if (items.Count == 0) return;
+        if (cut && WarnIfArchive(_active)) return;
+        var paths = _active.ExtractForUse(items);
+        if (paths.Count == 0) return;
         var files = new StringCollection();
-        files.AddRange(items.Select(i => i.FullPath).ToArray());
+        files.AddRange(paths.ToArray());
         var data = new DataObject();
         data.SetFileDropList(files);
         // 2 = DROPEFFECT_MOVE, 5 = COPY|LINK (what Explorer uses for copy)
@@ -320,25 +463,32 @@ public partial class MainWindow : Window
 
     private async Task PasteAsync()
     {
-        if (!Clipboard.ContainsFileDropList()) return;
+        if (!Clipboard.ContainsFileDropList() || WarnIfArchive(_active)) return;
         var files = Clipboard.GetFileDropList().Cast<string>().ToList();
         bool move = Clipboard.GetData("Preferred DropEffect") is MemoryStream ms &&
                     ms.Length >= 4 && (BitConverter.ToInt32(ms.ToArray(), 0) & 2) != 0;
-        var target = _active.CurrentPath;
-        await RunWithProgressAsync(move ? "Moving" : "Copying",
-            (op, ct) => op.CopyOrMove(files, target + Path.DirectorySeparatorChar, move, ct));
+        var target = AsFolderTarget(_active.CurrentPath);
+        await RunWithProgressAsync(move ? "Moving" : "Copying", (op, ct) => op.CopyOrMove(files, target, move, ct));
         if (move) Clipboard.Clear();
         await RefreshBothAsync();
     }
 
     // ------------------------------------------------------------------ misc commands
 
-    private async Task ToggleHiddenAsync()
+    private async Task SetShowHiddenAsync(bool show)
     {
-        _settings.ShowHidden = !_settings.ShowHidden;
-        ShowHiddenMenu.IsChecked = _settings.ShowHidden;
-        LeftPanel.ShowHidden = RightPanel.ShowHidden = _settings.ShowHidden;
+        _settings.ShowHidden = show;
+        ShowHiddenMenu.IsChecked = show;
+        LeftPanel.ShowHidden = RightPanel.ShowHidden = show;
         await RefreshBothAsync();
+    }
+
+    private async Task EditSettingsAsync()
+    {
+        bool hidden = _settings.ShowHidden;
+        if (!SettingsDialog.Edit(this, _settings)) return;
+        if (hidden != _settings.ShowHidden) await SetShowHiddenAsync(_settings.ShowHidden);
+        _active.FocusList();
     }
 
     private async Task SwapAsync()
@@ -373,15 +523,38 @@ public partial class MainWindow : Window
         {
             var arg = text[2..].Trim().Trim('"');
             if (arg.Length > 0)
-                _ = _active.NavigateAsync(Path.Combine(_active.CurrentPath, Environment.ExpandEnvironmentVariables(arg)), focus: true);
+                _ = _active.NavigateAsync(Path.Combine(_active.RealFolder, Environment.ExpandEnvironmentVariables(arg)), focus: true);
         }
         else
         {
-            // /k keeps the console open so output stays visible.
-            Start("cmd.exe", "/k " + text, _active.CurrentPath);
+            RunInShell(text);
             _active.FocusList();
         }
         CmdBox.Clear();
+    }
+
+    /// <summary>Runs the typed command with the configured shell (PowerShell by default).</summary>
+    private void RunInShell(string command)
+    {
+        var template = _settings.CommandArguments;
+        var arg = template.Contains("\"{0}\"") ? EscapeForQuotedArgument(command) : command;
+        Start(_settings.CommandShell, template.Replace("{0}", arg), _active.RealFolder);
+    }
+
+    /// <summary>Escapes text for use inside "..." on a Windows command line (quotes and the backslashes before them).</summary>
+    private static string EscapeForQuotedArgument(string text)
+    {
+        var sb = new StringBuilder();
+        int backslashes = 0;
+        foreach (var c in text)
+        {
+            if (c == '\\') { backslashes++; continue; }
+            if (c == '"') sb.Append('\\', backslashes * 2 + 1).Append('"');
+            else sb.Append('\\', backslashes).Append(c);
+            backslashes = 0;
+        }
+        sb.Append('\\', backslashes * 2); // a trailing backslash must not escape the closing quote
+        return sb.ToString();
     }
 
     private void Start(string file, string args, string? workingDir = null)
@@ -391,10 +564,10 @@ public partial class MainWindow : Window
             Process.Start(new ProcessStartInfo(file, args)
             {
                 UseShellExecute = true,
-                WorkingDirectory = workingDir ?? _active.CurrentPath
+                WorkingDirectory = workingDir ?? _active.RealFolder
             });
         }
-        catch (Exception ex) { Warn(ex.Message); }
+        catch (Exception ex) { Warn($"{file}: {ex.Message}"); }
     }
 
     private void Warn(string message) =>
@@ -404,29 +577,44 @@ public partial class MainWindow : Window
         Panels
           Tab                  switch panel
           Enter / Backspace    open / parent folder (also Ctrl+PgDn / Ctrl+PgUp)
+          Shift+Enter          open with Windows (e.g. a zip in its default app)
           Letters              jump to file (type-ahead)
           Insert, Shift+Up/Dn  mark and move
           Space                mark (folders: calculate size)
           Ctrl+click           mark with mouse
-          Ctrl+A / Ctrl+D      mark all / unmark all
+          Ctrl+A / Ctrl+Shift+A  mark all / unmark all
           Num + / Num - / *    mark / unmark by pattern / invert
           Alt+F1 / Alt+F2      drive list left / right
+          Right-click / Apps   Windows context menu
+
+        Tabs
+          Ctrl+T new   Ctrl+W close   Ctrl+Tab / Ctrl+Shift+Tab switch   middle-click closes
 
         Files
           F3 view   F4 edit   F5 copy   F6 move   Shift+F6 / F2 rename
           F7 new folder   F8 / Del delete   Shift+F8 / Shift+Del delete permanently
           Ctrl+C / Ctrl+X / Ctrl+V  clipboard   Alt+Enter properties
+          Copy into the same folder makes "name - copy 01"
+          Zip files open like folders (read-only): view, copy out, drag out
+
+        Drag and drop
+          Between panels: copy, hold Shift to move. Drop on a folder row to target it.
+          From Explorer: opens the dropped folder; hold Ctrl to copy or Shift to move here.
 
         Commands
-          Alt+F7 search    Ctrl+R refresh    Ctrl+H hidden files
+          Ctrl+D most used folders   Alt+F7 search   Ctrl+R refresh   Ctrl+H hidden files
           Ctrl+U swap panels    Ctrl+. other panel = this folder
-          Ctrl+Enter  file name to command line
+          Ctrl+Enter  file name to command line (runs in PowerShell; see Settings)
 
         Viewer:  1 text, 3 hex, W wrap, Ctrl+F find, F3 next, N/P next/prev file, Esc close
         """, "Keyboard shortcuts");
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
+        _settings.LeftTabs = LeftPanel.TabPaths.ToList();
+        _settings.RightTabs = RightPanel.TabPaths.ToList();
+        _settings.LeftActiveTab = LeftPanel.ActiveTabIndex;
+        _settings.RightActiveTab = RightPanel.ActiveTabIndex;
         _settings.LeftPath = LeftPanel.CurrentPath;
         _settings.RightPath = RightPanel.CurrentPath;
         _settings.Maximized = WindowState == WindowState.Maximized;

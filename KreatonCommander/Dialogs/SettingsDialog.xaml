@@ -1,0 +1,61 @@
+<Window x:Class="KreatonCommander.Dialogs.SettingsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Settings" Width="620" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontSize="13">
+    <StackPanel Margin="14">
+        <GroupBox Header="Command line (bottom text box)" Padding="8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition/>
+                    <RowDefinition/>
+                    <RowDefinition/>
+                    <RowDefinition/>
+                </Grid.RowDefinitions>
+                <TextBlock Text="Shell program:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBox x:Name="ShellBox" Grid.Column="1" Padding="2" Margin="0,2"/>
+                <TextBlock Grid.Row="1" Text="Arguments:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBox x:Name="ArgsBox" Grid.Row="1" Grid.Column="1" Padding="2" Margin="0,2" FontFamily="Consolas"/>
+                <TextBlock Grid.Row="2" Grid.Column="1" Foreground="#666" TextWrapping="Wrap" Margin="0,2,0,6"
+                           Text="{}{0} is replaced by the typed command. Quotes inside &quot;{0}&quot; are escaped automatically."/>
+                <WrapPanel Grid.Row="3" Grid.Column="1">
+                    <WrapPanel.Resources>
+                        <Style TargetType="Button">
+                            <Setter Property="Padding" Value="8,2"/>
+                            <Setter Property="Margin" Value="0,0,6,0"/>
+                        </Style>
+                    </WrapPanel.Resources>
+                    <Button Content="PowerShell 7" Tag="pwsh.exe|-NoExit -Command &quot;{0}&quot;" Click="Preset_Click"/>
+                    <Button Content="Windows PowerShell" Tag="powershell.exe|-NoExit -Command &quot;{0}&quot;" Click="Preset_Click"/>
+                    <Button Content="cmd" Tag="cmd.exe|/k {0}" Click="Preset_Click"/>
+                </WrapPanel>
+            </Grid>
+        </GroupBox>
+
+        <GroupBox Header="Files" Padding="8" Margin="0,10,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition/>
+                    <RowDefinition/>
+                </Grid.RowDefinitions>
+                <TextBlock Text="Editor (F4):" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBox x:Name="EditorBox" Grid.Column="1" Padding="2" Margin="0,2"/>
+                <CheckBox x:Name="HiddenCheck" Grid.Row="1" Grid.Column="1" Margin="0,6,0,0"
+                          Content="Show hidden and system files"/>
+            </Grid>
+        </GroupBox>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Content="OK" IsDefault="True" Width="84" Padding="0,3" Click="Ok_Click"/>
+            <Button Content="Cancel" IsCancel="True" Width="84" Padding="0,3" Margin="8,0,0,0"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

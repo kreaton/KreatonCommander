@@ -26,12 +26,19 @@
             </MenuItem>
             <MenuItem Header="_Mark">
                 <MenuItem Header="Mark _all" InputGestureText="Ctrl+A" Tag="MarkAll" Click="Cmd_Click"/>
-                <MenuItem Header="_Unmark all" InputGestureText="Ctrl+D" Tag="UnmarkAll" Click="Cmd_Click"/>
+                <MenuItem Header="_Unmark all" InputGestureText="Ctrl+Shift+A" Tag="UnmarkAll" Click="Cmd_Click"/>
                 <MenuItem Header="_Mark by pattern..." InputGestureText="Num +" Tag="MarkPattern" Click="Cmd_Click"/>
                 <MenuItem Header="U_nmark by pattern..." InputGestureText="Num -" Tag="UnmarkPattern" Click="Cmd_Click"/>
                 <MenuItem Header="_Invert marks" InputGestureText="Num *" Tag="InvertMarks" Click="Cmd_Click"/>
             </MenuItem>
+            <MenuItem Header="_Tabs">
+                <MenuItem Header="_New tab" InputGestureText="Ctrl+T" Tag="NewTab" Click="Cmd_Click"/>
+                <MenuItem Header="_Close tab" InputGestureText="Ctrl+W" Tag="CloseTab" Click="Cmd_Click"/>
+                <MenuItem Header="Ne_xt tab" InputGestureText="Ctrl+Tab" Tag="NextTab" Click="Cmd_Click"/>
+                <MenuItem Header="_Previous tab" InputGestureText="Ctrl+Shift+Tab" Tag="PrevTab" Click="Cmd_Click"/>
+            </MenuItem>
             <MenuItem Header="_Commands">
+                <MenuItem Header="Most used _folders..." InputGestureText="Ctrl+D" Tag="Hotlist" Click="Cmd_Click"/>
                 <MenuItem Header="_Search files..." InputGestureText="Alt+F7" Tag="Search" Click="Cmd_Click"/>
                 <MenuItem Header="_Refresh" InputGestureText="Ctrl+R" Tag="Refresh" Click="Cmd_Click"/>
                 <MenuItem x:Name="ShowHiddenMenu" Header="Show _hidden/system files" InputGestureText="Ctrl+H"
@@ -41,7 +48,9 @@
                 <MenuItem Header="_Target = Source" InputGestureText="Ctrl+." Tag="SameFolder" Click="Cmd_Click"/>
                 <Separator/>
                 <MenuItem Header="Open in _Explorer" Tag="Explorer" Click="Cmd_Click"/>
-                <MenuItem Header="Command _prompt here" Tag="Cmd" Click="Cmd_Click"/>
+                <MenuItem Header="Terminal _here" Tag="Terminal" Click="Cmd_Click"/>
+                <Separator/>
+                <MenuItem Header="Se_ttings..." Tag="Settings" Click="Cmd_Click"/>
             </MenuItem>
             <MenuItem Header="_Help">
                 <MenuItem Header="_Keyboard shortcuts" InputGestureText="F1" Tag="Help" Click="Cmd_Click"/>
@@ -69,7 +78,7 @@
         <DockPanel DockPanel.Dock="Bottom" Margin="4,2">
             <TextBlock x:Name="CmdPathText" VerticalAlignment="Center" Margin="0,0,4,0" Foreground="#444"/>
             <TextBox x:Name="CmdBox" Padding="2" KeyDown="CmdBox_KeyDown"
-                     ToolTip="Command line: runs in the active folder. 'cd path' changes folder. Ctrl+Enter in a panel inserts the file name."/>
+                     ToolTip="Command line: runs in the active folder with the shell from Settings (PowerShell by default). 'cd path' changes folder. Ctrl+Enter in a panel inserts the file name."/>
         </DockPanel>
 
         <Grid Margin="2">

@@ -67,8 +67,8 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
             var dst = targetIsDir ? Path.Combine(target, Path.GetFileName(Path.TrimEndingDirectorySeparator(src))) : target;
             if (string.Equals(src, dst, StringComparison.OrdinalIgnoreCase))
             {
-                if (!move) Errors.Add($"{src}: cannot copy a file onto itself");
-                continue;
+                if (move) continue;              // moving onto itself: nothing to do
+                dst = UniqueCopyName(src);       // copy into the same folder: "name - copy 01.ext"
             }
             if (Directory.Exists(src) && dst.StartsWith(src + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
             {
@@ -158,17 +158,10 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
             length = new FileInfo(src).Length;
             Report(src);
 
-            if (File.Exists(dst))
+            if (!ShouldWrite(src, dst))
             {
-                var choice = _conflictForAll ?? askConflict(src, dst);
-                if (choice is ConflictChoice.OverwriteAll or ConflictChoice.SkipAll) _conflictForAll = choice;
-                if (choice == ConflictChoice.Cancel) throw new OperationCanceledException();
-                if (choice is ConflictChoice.Skip or ConflictChoice.SkipAll)
-                {
-                    _doneBytes += length;
-                    return;
-                }
-                ClearReadOnly(dst);
+                _doneBytes += length;
+                return;
             }
 
             if (move && SameVolume(src, dst))
@@ -231,6 +224,78 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
             try { File.Delete(dst); } catch { }
             throw;
         }
+    }
+
+    /// <summary>False when the user chose to skip an existing target. Throws on Cancel.</summary>
+    private bool ShouldWrite(string src, string dst)
+    {
+        if (!File.Exists(dst)) return true;
+        var choice = _conflictForAll ?? askConflict(src, dst);
+        if (choice is ConflictChoice.OverwriteAll or ConflictChoice.SkipAll) _conflictForAll = choice;
+        if (choice == ConflictChoice.Cancel) throw new OperationCanceledException();
+        if (choice is ConflictChoice.Skip or ConflictChoice.SkipAll) return false;
+        ClearReadOnly(dst);
+        return true;
+    }
+
+    /// <summary>"report.txt" -> "report - copy 01.txt" (next free number); folders the same without extension.</summary>
+    public static string UniqueCopyName(string path)
+    {
+        var dir = Path.GetDirectoryName(path)!;
+        var name = Path.GetFileName(path);
+        bool isDir = Directory.Exists(path);
+        string baseName = name, ext = "";
+        int dot = name.LastIndexOf('.');
+        if (!isDir && dot > 0) { baseName = name[..dot]; ext = name[dot..]; }
+        for (int n = 1; ; n++)
+        {
+            var candidate = Path.Combine(dir, $"{baseName} - copy {n:00}{ext}");
+            if (!File.Exists(candidate) && !Directory.Exists(candidate)) return candidate;
+        }
+    }
+
+    // ------------------------------------------------------------------ extract from zip
+
+    /// <summary>Extracts entries (files, or folders as "dir/" prefixes) below <paramref name="baseInner"/> into targetDir.</summary>
+    public void ExtractFromArchive(string archive, IReadOnlyList<string> entryNames, string baseInner, string targetDir,
+        CancellationToken ct)
+    {
+        Directory.CreateDirectory(targetDir);
+        _totalBytes = Archive.MeasureEntries(archive, entryNames);
+        using var zip = System.IO.Compression.ZipFile.OpenRead(archive);
+        var buffer = new byte[1024 * 1024];
+        foreach (var entry in zip.Entries)
+        {
+            ct.ThrowIfCancellationRequested();
+            var name = entry.FullName.Replace('\\', '/');
+            if (!Archive.Matches(name, entryNames)) continue;
+            var dst = Archive.SafeTarget(targetDir, name[baseInner.Length..]);
+            var display = archive + "\\" + name.Replace('/', '\\');
+            if (dst == null) { Errors.Add($"{display}: unsafe path, skipped"); continue; }
+            try
+            {
+                if (name.EndsWith('/')) { Directory.CreateDirectory(dst); continue; }
+                Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
+                Report(display);
+                if (!ShouldWrite(display, dst)) { _doneBytes += entry.Length; continue; }
+                using (var input = entry.Open())
+                using (var output = new FileStream(dst, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    int n;
+                    while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        output.Write(buffer, 0, n);
+                        _doneBytes += n;
+                        Report(display);
+                    }
+                }
+                File.SetLastWriteTime(dst, entry.LastWriteTime.LocalDateTime);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) { Errors.Add($"{display}: {ex.Message}"); }
+        }
+        Report("Done", true);
     }
 
     private static void ClearReadOnly(string path)

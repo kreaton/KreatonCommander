@@ -1,9 +1,12 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using KreatonCommander.Dialogs;
@@ -14,14 +17,61 @@ namespace KreatonCommander.Controls;
 
 public sealed record DriveEntry(string Root, string Display);
 
+/// <summary>One tab of a panel: just a remembered location.</summary>
+public sealed class PanelTab : INotifyPropertyChanged
+{
+    private string _path;
+    private bool _isActive;
+
+    public PanelTab(string path) => _path = path;
+
+    public string? SelectedName { get; set; }
+
+    public string Path
+    {
+        get => _path;
+        set { _path = value; Changed(nameof(Path)); Changed(nameof(Title)); }
+    }
+
+    public string Title
+    {
+        get
+        {
+            var name = System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(_path));
+            return string.IsNullOrEmpty(name) ? _path.TrimEnd('\\') : name;
+        }
+    }
+
+    public bool IsActive
+    {
+        get => _isActive;
+        set { _isActive = value; Changed(nameof(IsActive)); }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    private void Changed(string n) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
+}
+
+public sealed class FilesDroppedEventArgs(IReadOnlyList<string> files, string targetFolder, bool move) : EventArgs
+{
+    public IReadOnlyList<string> Files { get; } = files;
+    public string TargetFolder { get; } = targetFolder;
+    public bool Move { get; } = move;
+}
+
 /// <summary>
 /// One of the two commander panes. Cursor = the selected row; "marked" items (Insert/Space/Ctrl+click)
 /// are what file operations act on, falling back to the item under the cursor.
+/// A location can be a real folder or a folder inside a zip file (read-only).
 /// </summary>
 public partial class FilePanel : UserControl
 {
     private static readonly Brush ActiveHeader = new SolidColorBrush(Color.FromRgb(0xCC, 0xE4, 0xF7));
     private static readonly Brush InactiveHeader = new SolidColorBrush(Color.FromRgb(0xEE, 0xEE, 0xEE));
+    private static readonly Brush ArchiveHeader = new SolidColorBrush(Color.FromRgb(0xFF, 0xF1, 0xC9));
+
+    /// <summary>Panel a drag started from (drag and drop is synchronous, so a static is enough).</summary>
+    private static FilePanel? _dragSource;
 
     private List<FileItem> _items = [];
     private ListCollectionView? _view;
@@ -33,6 +83,14 @@ public partial class FilePanel : UserControl
     private string _quickSearch = "";
     private DateTime _quickSearchTime;
     private bool _suppressDriveChange;
+    private bool _isActive;
+    private string? _archiveFile;
+    private string _archiveInner = "";
+    private Point _dragStart;
+    private FileItem? _dragItem;
+    private FileItem? _rightClickItem;
+    private readonly ObservableCollection<PanelTab> _tabs = [];
+    private PanelTab? _activeTab;
 
     public FilePanel()
     {
@@ -43,6 +101,7 @@ public partial class FilePanel : UserControl
         {
             if ((bool)e.NewValue) PanelActivated?.Invoke(this, EventArgs.Empty);
         };
+        TabStrip.ItemsSource = _tabs;
         IsActive = false;
         LoadDrives();
     }
@@ -50,20 +109,41 @@ public partial class FilePanel : UserControl
     /// <summary>Raised when the panel receives keyboard focus.</summary>
     public event EventHandler? PanelActivated;
 
-    /// <summary>Raised after a folder was loaded.</summary>
+    /// <summary>Raised after every load (also refreshes).</summary>
     public event EventHandler? PathChanged;
 
-    /// <summary>Raised by the context menu; the main window executes the command.</summary>
+    /// <summary>Raised when the panel moved to a different location (for the most-used list).</summary>
+    public event EventHandler<string>? Navigated;
+
+    /// <summary>Commands the main window executes (context menu, shell "rename").</summary>
     public event EventHandler<string>? CommandRequested;
+
+    /// <summary>Files dropped to be copied/moved into this panel.</summary>
+    public event EventHandler<FilesDroppedEventArgs>? FilesDropped;
 
     public string CurrentPath { get; private set; } = "";
     public bool ShowHidden { get; set; } = true;
     public FileItem? CurrentItem => FileGrid.SelectedItem as FileItem;
 
+    /// <summary>True when showing the inside of a zip file.</summary>
+    public bool InArchive => _archiveFile != null;
+    public string? ArchiveFile => _archiveFile;
+    public string ArchiveInner => _archiveInner;
+
+    /// <summary>A real folder on disk: the current folder, or the folder holding the open archive.</summary>
+    public string RealFolder => _archiveFile != null ? Path.GetDirectoryName(_archiveFile)! : CurrentPath;
+
     public bool IsActive
     {
-        set => PathBox.Background = value ? ActiveHeader : InactiveHeader;
+        set
+        {
+            _isActive = value;
+            UpdateHeader();
+        }
     }
+
+    private void UpdateHeader() =>
+        PathBox.Background = InArchive ? ArchiveHeader : _isActive ? ActiveHeader : InactiveHeader;
 
     /// <summary>Marked items, or the item under the cursor when nothing is marked.</summary>
     public IReadOnlyList<FileItem> GetSelectedOrCurrent()
@@ -71,6 +151,73 @@ public partial class FilePanel : UserControl
         var marked = _items.Where(i => i.IsMarked).ToList();
         if (marked.Count > 0) return marked;
         return CurrentItem is { IsParent: false } c ? [c] : [];
+    }
+
+    // ------------------------------------------------------------------ tabs
+
+    public IReadOnlyList<string> TabPaths => _tabs.Select(t => t.Path).ToList();
+    public int ActiveTabIndex => _activeTab == null ? 0 : _tabs.IndexOf(_activeTab);
+
+    public async Task InitTabsAsync(IReadOnlyList<string> paths, int activeIndex)
+    {
+        _tabs.Clear();
+        foreach (var p in paths) _tabs.Add(new PanelTab(p));
+        if (_tabs.Count == 0) _tabs.Add(new PanelTab(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
+        SetActiveTab(_tabs[Math.Clamp(activeIndex, 0, _tabs.Count - 1)]);
+        UpdateTabStrip();
+        await NavigateAsync(_activeTab!.Path, focus: false);
+    }
+
+    public void NewTab()
+    {
+        var tab = new PanelTab(CurrentPath) { SelectedName = CurrentItem?.Name };
+        _tabs.Insert(ActiveTabIndex + 1, tab);
+        SetActiveTab(tab);
+        UpdateTabStrip();
+        FocusList();
+    }
+
+    public void CloseTab() => CloseTab(_activeTab);
+
+    private void CloseTab(PanelTab? tab)
+    {
+        if (tab == null || _tabs.Count <= 1) return;
+        int idx = _tabs.IndexOf(tab);
+        _tabs.Remove(tab);
+        UpdateTabStrip();
+        if (tab == _activeTab) _ = ActivateTabAsync(_tabs[Math.Min(idx, _tabs.Count - 1)]);
+    }
+
+    public void NextTab(int delta)
+    {
+        if (_tabs.Count <= 1) return;
+        int idx = (ActiveTabIndex + delta + _tabs.Count) % _tabs.Count;
+        _ = ActivateTabAsync(_tabs[idx]);
+    }
+
+    private async Task ActivateTabAsync(PanelTab tab)
+    {
+        if (_activeTab != null) _activeTab.SelectedName = CurrentItem?.Name;
+        SetActiveTab(tab);
+        await NavigateAsync(tab.Path, tab.SelectedName, focus: true);
+    }
+
+    private void SetActiveTab(PanelTab tab)
+    {
+        if (_activeTab != null) _activeTab.IsActive = false;
+        _activeTab = tab;
+        tab.IsActive = true;
+    }
+
+    private void UpdateTabStrip() =>
+        TabStrip.Visibility = _tabs.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+
+    private void Tab_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not PanelTab tab) return;
+        if (e.ChangedButton == MouseButton.Middle) CloseTab(tab);
+        else if (e.ChangedButton == MouseButton.Left && tab != _activeTab) _ = ActivateTabAsync(tab);
+        e.Handled = true;
     }
 
     // ------------------------------------------------------------------ loading
@@ -81,28 +228,31 @@ public partial class FilePanel : UserControl
     public async Task RefreshAsync(bool? focus = null)
     {
         if (string.IsNullOrEmpty(CurrentPath)) return;
-        string path = CurrentPath;
-        // Folder deleted underneath us: walk up to the nearest existing parent.
-        while (!Directory.Exists(path))
-        {
-            var parent = Path.GetDirectoryName(path);
-            if (parent == null) return;
-            path = parent;
-        }
+        string? path = CurrentPath;
+        // Location gone (folder deleted, USB stick pulled): walk up to the nearest existing parent.
+        while (path != null && !LocationExists(path)) path = Path.GetDirectoryName(path);
+        path ??= Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
         var marked = _items.Where(i => i.IsMarked).Select(i => i.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         await LoadAsync(path, CurrentItem?.Name, marked, FileGrid.SelectedIndex, focus);
     }
+
+    private static bool LocationExists(string path) =>
+        Directory.Exists(path) || Archive.TrySplit(path, out _, out _);
+
+    private sealed record Location(List<FileItem> Items, string? Archive, string Inner);
 
     private async Task LoadAsync(string path, string? selectName, HashSet<string>? marks, int fallbackIndex, bool? focus)
     {
         int version = ++_loadVersion;
         string full;
-        List<FileItem> items;
+        Location location;
         try
         {
             full = Path.GetFullPath(path);
+            if (full.Length > 3) full = Path.TrimEndingDirectorySeparator(full);
             bool showHidden = ShowHidden;
-            items = await Task.Run(() => ReadDirectory(full, showHidden));
+            location = await Task.Run(() => ReadLocation(full, showHidden));
         }
         catch (Exception ex)
         {
@@ -117,14 +267,19 @@ public partial class FilePanel : UserControl
         if (version != _loadVersion) return; // a newer navigation won
 
         bool hadFocus = focus ?? (IsKeyboardFocusWithin && !PathBox.IsKeyboardFocusWithin);
+        bool moved = !string.Equals(full, CurrentPath, StringComparison.OrdinalIgnoreCase);
 
         if (marks is { Count: > 0 })
-            foreach (var it in items)
+            foreach (var it in location.Items)
                 if (marks.Contains(it.Name)) it.IsMarked = true;
 
         CurrentPath = full;
+        _archiveFile = location.Archive;
+        _archiveInner = location.Inner;
+        if (_activeTab != null) _activeTab.Path = full;
         PathBox.Text = full;
-        _items = items;
+        UpdateHeader();
+        _items = location.Items;
         _view = new ListCollectionView(_items) { CustomSort = new FileItemComparer(_sortMember, _sortDir) };
         FileGrid.ItemsSource = _view;
         ApplySortGlyph();
@@ -134,19 +289,26 @@ public partial class FilePanel : UserControl
 
         FileItem? target = null;
         if (selectName != null)
-            target = items.FirstOrDefault(i => string.Equals(i.Name, selectName, StringComparison.OrdinalIgnoreCase));
+            target = _items.FirstOrDefault(i => string.Equals(i.Name, selectName, StringComparison.OrdinalIgnoreCase));
         if (target == null && _view.Count > 0)
             target = (FileItem)_view.GetItemAt(Math.Clamp(fallbackIndex, 0, _view.Count - 1));
         if (target != null) SetCursor(target, hadFocus);
 
         PathChanged?.Invoke(this, EventArgs.Empty);
+        if (moved) Navigated?.Invoke(this, full);
+    }
+
+    private static Location ReadLocation(string path, bool showHidden)
+    {
+        if (Directory.Exists(path)) return new Location(ReadDirectory(path, showHidden), null, "");
+        if (Archive.TrySplit(path, out var archive, out var inner))
+            return new Location(Archive.List(archive, inner), archive, inner);
+        throw new DirectoryNotFoundException($"Folder not found:\n{path}");
     }
 
     private static List<FileItem> ReadDirectory(string path, bool showHidden)
     {
         var di = new DirectoryInfo(path);
-        if (!di.Exists) throw new DirectoryNotFoundException($"Folder not found:\n{path}");
-
         var list = new List<FileItem>();
         if (di.Parent != null) list.Add(FileItem.Parent(di.Parent.FullName));
 
@@ -169,6 +331,7 @@ public partial class FilePanel : UserControl
     {
         _watcher?.Dispose();
         _watcher = null;
+        if (InArchive) return;
         try
         {
             var w = new FileSystemWatcher(CurrentPath)
@@ -182,6 +345,7 @@ public partial class FilePanel : UserControl
             w.Deleted += h;
             w.Changed += h;
             w.Renamed += (_, _) => ScheduleRefresh();
+            w.Error += (_, _) => ScheduleRefresh(); // e.g. the drive went away
             w.EnableRaisingEvents = true;
             _watcher = w;
         }
@@ -204,7 +368,19 @@ public partial class FilePanel : UserControl
             if (string.IsNullOrEmpty(label)) label = d.DriveType.ToString();
             drives.Add(new DriveEntry(d.Name, $"{d.Name.TrimEnd('\\')}  [{label}]"));
         }
+        _suppressDriveChange = true;
         DriveCombo.ItemsSource = drives;
+        _suppressDriveChange = false;
+    }
+
+    /// <summary>Re-reads the drive list (USB stick plugged in / removed) and leaves a drive that disappeared.</summary>
+    public async Task ReloadDrivesAsync()
+    {
+        LoadDrives();
+        UpdateDriveCombo();
+        var root = Path.GetPathRoot(RealFolder);
+        if (!string.IsNullOrEmpty(root) && !Directory.Exists(root))
+            await NavigateAsync(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), focus: false);
     }
 
     private void UpdateDriveCombo()
@@ -212,7 +388,7 @@ public partial class FilePanel : UserControl
         _suppressDriveChange = true;
         try
         {
-            var root = Path.GetPathRoot(CurrentPath) ?? "";
+            var root = Path.GetPathRoot(RealFolder) ?? "";
             DriveCombo.SelectedItem = (DriveCombo.ItemsSource as List<DriveEntry>)?
                 .FirstOrDefault(d => string.Equals(d.Root, root, StringComparison.OrdinalIgnoreCase));
             try
@@ -231,6 +407,12 @@ public partial class FilePanel : UserControl
         DriveCombo.IsDropDownOpen = true;
     }
 
+    private void DriveCombo_DropDownOpened(object? sender, EventArgs e)
+    {
+        LoadDrives();
+        UpdateDriveCombo();
+    }
+
     private void DriveCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressDriveChange || DriveCombo.SelectedItem is not DriveEntry d) return;
@@ -240,7 +422,7 @@ public partial class FilePanel : UserControl
     private void DriveCombo_DropDownClosed(object? sender, EventArgs e)
     {
         if (DriveCombo.SelectedItem is DriveEntry d &&
-            !string.Equals(Path.GetPathRoot(CurrentPath), d.Root, StringComparison.OrdinalIgnoreCase))
+            !string.Equals(Path.GetPathRoot(RealFolder), d.Root, StringComparison.OrdinalIgnoreCase))
             _ = NavigateAsync(d.Root, focus: true);
         else
             FocusList();
@@ -253,12 +435,6 @@ public partial class FilePanel : UserControl
         var item = CurrentItem ?? (_view is { Count: > 0 } ? (FileItem)_view.GetItemAt(0) : null);
         if (item != null) SetCursor(item, true);
         else FileGrid.Focus();
-    }
-
-    public void SelectByName(string name)
-    {
-        var item = _items.FirstOrDefault(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase));
-        if (item != null) SetCursor(item, true);
     }
 
     private void SetCursor(FileItem item, bool focus)
@@ -290,27 +466,55 @@ public partial class FilePanel : UserControl
 
     // ------------------------------------------------------------------ navigation
 
-    public void OpenCurrent()
+    public void OpenCurrent(bool shellOpen = false)
     {
         var it = CurrentItem;
         if (it == null) return;
-        if (it.IsParent) GoUp();
-        else if (it.IsDirectory) _ = NavigateAsync(it.FullPath, focus: true);
+        if (it.IsParent) { GoUp(); return; }
+        if (it.IsDirectory) { _ = NavigateAsync(it.FullPath, focus: true); return; }
+
+        if (it.IsArchiveEntry)
+        {
+            var temp = ExtractForUse([it]);
+            if (temp.Count == 0) return;
+            if (!shellOpen && Archive.IsArchive(temp[0])) _ = NavigateAsync(temp[0], focus: true);
+            else ShellOpen(temp[0]);
+            return;
+        }
+        if (!shellOpen && Archive.IsArchive(it.FullPath)) _ = NavigateAsync(it.FullPath, focus: true);
         else ShellOpen(it.FullPath);
     }
 
     public void GoUp()
     {
-        var parent = Directory.GetParent(CurrentPath);
+        var parent = Path.GetDirectoryName(CurrentPath);
         if (parent == null) return;
-        _ = NavigateAsync(parent.FullName, Path.GetFileName(CurrentPath.TrimEnd('\\')), true);
+        _ = NavigateAsync(parent, Path.GetFileName(CurrentPath), true);
+    }
+
+    /// <summary>Extracts archive items to a temp folder; shows errors. Real files are returned as they are.</summary>
+    public List<string> ExtractForUse(IReadOnlyList<FileItem> items)
+    {
+        if (items.Count == 0) return [];
+        if (!items[0].IsArchiveEntry) return items.Select(i => i.FullPath).ToList();
+        try
+        {
+            Mouse.OverrideCursor = Cursors.Wait;
+            return Archive.ExtractToTemp(items);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(Window.GetWindow(this), ex.Message, "Archive", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return [];
+        }
+        finally { Mouse.OverrideCursor = null; }
     }
 
     private void ShellOpen(string path)
     {
         try
         {
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, WorkingDirectory = CurrentPath });
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, WorkingDirectory = RealFolder });
         }
         catch (Exception ex)
         {
@@ -323,7 +527,7 @@ public partial class FilePanel : UserControl
         if (e.Key == Key.Enter)
         {
             var text = Environment.ExpandEnvironmentVariables(PathBox.Text.Trim().Trim('"'));
-            if (File.Exists(text))
+            if (File.Exists(text) && !Archive.IsArchive(text))
                 _ = NavigateAsync(Path.GetDirectoryName(text)!, Path.GetFileName(text), true);
             else
                 _ = NavigateAsync(text, focus: true);
@@ -374,8 +578,15 @@ public partial class FilePanel : UserControl
     {
         if (!item.IsDirectory || item.IsParent) return;
         StatusText.Text = $"Calculating size of {item.Name}...";
-        var path = item.FullPath;
-        item.Size = await Task.Run(() => FileOperations.MeasureDirectory(path));
+        if (item.IsArchiveEntry)
+        {
+            item.Size = Archive.MeasureEntries(item.ArchiveFile!, [item.EntryName!]);
+        }
+        else
+        {
+            var path = item.FullPath;
+            item.Size = await Task.Run(() => FileOperations.MeasureDirectory(path));
+        }
         UpdateStatus();
     }
 
@@ -390,7 +601,8 @@ public partial class FilePanel : UserControl
             else { files++; totalBytes += i.Size; if (i.IsMarked) mFiles++; }
             if (i.IsMarked && i.Size > 0) markedBytes += i.Size;
         }
-        StatusText.Text = $"{Fmt.Human(markedBytes)} / {Fmt.Human(totalBytes)} in {mFiles} / {files} files, {mDirs} / {dirs} folders";
+        StatusText.Text = $"{Fmt.Human(markedBytes)} / {Fmt.Human(totalBytes)} in {mFiles} / {files} files, {mDirs} / {dirs} folders"
+                          + (InArchive ? "   (archive, read-only)" : "");
     }
 
     // ------------------------------------------------------------------ sorting
@@ -418,7 +630,7 @@ public partial class FilePanel : UserControl
             c.SortDirection = c.SortMemberPath == _sortMember ? _sortDir : null;
     }
 
-    // ------------------------------------------------------------------ input
+    // ------------------------------------------------------------------ keyboard
 
     private void FileGrid_PreviewKeyDown(object sender, KeyEventArgs e)
     {
@@ -427,6 +639,7 @@ public partial class FilePanel : UserControl
         switch (e.Key)
         {
             case Key.Enter when mods == ModifierKeys.None: OpenCurrent(); break;
+            case Key.Enter when mods == ModifierKeys.Shift: OpenCurrent(shellOpen: true); break;
             case Key.Back when mods == ModifierKeys.None: GoUp(); break;
             case Key.PageUp when mods == ModifierKeys.Control: GoUp(); break;
             case Key.PageDown when mods == ModifierKeys.Control: OpenCurrent(); break;
@@ -441,7 +654,7 @@ public partial class FilePanel : UserControl
             case Key.Home when mods == ModifierKeys.None: MoveCursorTo(0); break;
             case Key.End when mods == ModifierKeys.None: MoveCursorTo(int.MaxValue); break;
             case Key.A when mods == ModifierKeys.Control: MarkAll(true); break;
-            case Key.D when mods == ModifierKeys.Control: MarkAll(false); break;
+            case Key.A when mods == (ModifierKeys.Control | ModifierKeys.Shift): MarkAll(false); break;
             case Key.Add: MarkByPattern(true); break;
             case Key.Subtract: MarkByPattern(false); break;
             case Key.Multiply: InvertMarks(); break;
@@ -464,9 +677,11 @@ public partial class FilePanel : UserControl
         e.Handled = true;
     }
 
-    private FileItem? ItemFromEvent(RoutedEventArgs e)
+    // ------------------------------------------------------------------ mouse
+
+    private static FileItem? ItemFromSource(object? source)
     {
-        var d = e.OriginalSource as DependencyObject;
+        var d = source as DependencyObject;
         while (d != null && d is not DataGridRow)
             d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
         return (d as DataGridRow)?.Item as FileItem;
@@ -474,22 +689,101 @@ public partial class FilePanel : UserControl
 
     private void FileGrid_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (Keyboard.Modifiers == ModifierKeys.Control && ItemFromEvent(e) is { } item)
+        var item = ItemFromSource(e.OriginalSource);
+        if (Keyboard.Modifiers == ModifierKeys.Control && item != null)
         {
             ToggleMark(item);
             SetCursor(item, true);
             e.Handled = true;
+            return;
         }
+        _dragItem = item is { IsParent: false } ? item : null;
+        _dragStart = e.GetPosition(FileGrid);
+    }
+
+    private void FileGrid_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e) => _dragItem = null;
+
+    private void FileGrid_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_dragItem == null || e.LeftButton != MouseButtonState.Pressed) return;
+        var pos = e.GetPosition(FileGrid);
+        if (Math.Abs(pos.X - _dragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(pos.Y - _dragStart.Y) < SystemParameters.MinimumVerticalDragDistance)
+            return;
+        var start = _dragItem;
+        _dragItem = null;
+        StartDrag(start);
+    }
+
+    private void StartDrag(FileItem start)
+    {
+        var items = start.IsMarked ? GetSelectedOrCurrent() : [start];
+        var paths = ExtractForUse(items);
+        if (paths.Count == 0) return;
+        var data = new DataObject(DataFormats.FileDrop, paths.ToArray());
+        var allowed = InArchive ? DragDropEffects.Copy : DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link;
+        _dragSource = this;
+        try { DragDrop.DoDragDrop(FileGrid, data, allowed); }
+        finally { _dragSource = null; }
     }
 
     private void FileGrid_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (ItemFromEvent(e) is { } item) SetCursor(item, true);
+        _rightClickItem = ItemFromSource(e.OriginalSource);
+        if (_rightClickItem != null) SetCursor(_rightClickItem, true);
+        else FileGrid.Focus();
     }
 
     private void FileGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (e.ChangedButton == MouseButton.Left && ItemFromEvent(e) != null) OpenCurrent();
+        if (e.ChangedButton == MouseButton.Left && ItemFromSource(e.OriginalSource) != null) OpenCurrent();
+    }
+
+    // ------------------------------------------------------------------ context menu
+
+    private void FileGrid_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        bool fromKeyboard = e.CursorLeft < 0 && e.CursorTop < 0;
+        var item = fromKeyboard ? CurrentItem : _rightClickItem;
+        _rightClickItem = null;
+
+        if (InArchive) return; // own menu (extract/view) - the shell knows nothing about zip entries here
+        e.Handled = true;
+        ShowShellMenu(item, fromKeyboard);
+    }
+
+    public void ShowShellMenu(FileItem? item, bool atCursorRow)
+    {
+        if (InArchive) return;
+        var window = Window.GetWindow(this);
+        if (window == null) return;
+        var hwnd = new WindowInteropHelper(window).Handle;
+
+        Point screen;
+        if (atCursorRow && item != null &&
+            FileGrid.ItemContainerGenerator.ContainerFromItem(item) is DataGridRow row)
+            screen = row.PointToScreen(new Point(40, row.ActualHeight));
+        else
+        {
+            GetCursorPos(out var p);
+            screen = new Point(p.X, p.Y);
+        }
+
+        try
+        {
+            if (item == null || item.IsParent)
+            {
+                ShellContextMenu.ShowForFolderBackground(hwnd, CurrentPath, (int)screen.X, (int)screen.Y);
+                return;
+            }
+            var items = item.IsMarked ? GetSelectedOrCurrent() : [item];
+            var verb = ShellContextMenu.ShowForItems(hwnd, items.Select(i => i.FullPath).ToList(), (int)screen.X, (int)screen.Y);
+            if (verb == "rename") CommandRequested?.Invoke(this, "Rename");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(window, ex.Message, "Context menu", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void Menu_Click(object sender, RoutedEventArgs e)
@@ -497,5 +791,67 @@ public partial class FilePanel : UserControl
         var cmd = (string)((MenuItem)sender).Tag;
         if (cmd == "Open") OpenCurrent();
         else CommandRequested?.Invoke(this, cmd);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT { public int X, Y; }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out POINT point);
+
+    // ------------------------------------------------------------------ drop target
+
+    /// <summary>
+    /// Between panels: copy (Shift = move). From outside the app: open the dropped folder
+    /// (or the folder of a dropped file); hold Ctrl to copy or Shift to move it here instead.
+    /// </summary>
+    private DragDropEffects DropEffect(DragEventArgs e, out string? targetFolder)
+    {
+        targetFolder = null;
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return DragDropEffects.None;
+        bool shift = e.KeyStates.HasFlag(DragDropKeyStates.ShiftKey);
+        bool ctrl = e.KeyStates.HasFlag(DragDropKeyStates.ControlKey);
+        bool fromApp = _dragSource != null;
+
+        if (!fromApp && !shift && !ctrl)
+            return e.AllowedEffects.HasFlag(DragDropEffects.Link) ? DragDropEffects.Link : DragDropEffects.Copy;
+        if (InArchive) return DragDropEffects.None;
+
+        var row = ItemFromSource(e.OriginalSource);
+        targetFolder = row is { IsDirectory: true } ? row.FullPath : CurrentPath;
+        if (fromApp && _dragSource == this && row is not { IsDirectory: true }) return DragDropEffects.None;
+
+        var wanted = shift ? DragDropEffects.Move : DragDropEffects.Copy;
+        return (e.AllowedEffects & wanted) != 0 ? wanted : e.AllowedEffects & DragDropEffects.Copy;
+    }
+
+    private void Panel_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = DropEffect(e, out _);
+        e.Handled = true;
+    }
+
+    private void Panel_Drop(object sender, DragEventArgs e)
+    {
+        var effect = DropEffect(e, out var target);
+        e.Handled = true;
+        // We perform moves ourselves; never report Move back, or Explorer (as the source) could delete the
+        // originals before our copy has run.
+        e.Effects = effect == DragDropEffects.Move ? DragDropEffects.Copy : effect;
+        if (effect == DragDropEffects.None || e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } files)
+            return;
+
+        if (target == null)
+        {
+            // Dropped from outside: go there.
+            var first = files[0];
+            Window.GetWindow(this)?.Activate();
+            if (Directory.Exists(first)) _ = NavigateAsync(first, focus: true);
+            else if (File.Exists(first)) _ = NavigateAsync(Path.GetDirectoryName(first)!, Path.GetFileName(first), true);
+            return;
+        }
+        var move = effect == DragDropEffects.Move;
+        // Let the drag source's DoDragDrop return before the (modal-ish) copy starts.
+        Dispatcher.BeginInvoke(() => FilesDropped?.Invoke(this, new FilesDroppedEventArgs(files, target, move)));
     }
 }
