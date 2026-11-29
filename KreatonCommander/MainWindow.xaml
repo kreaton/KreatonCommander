@@ -26,6 +26,9 @@
                 <MenuItem Header="Cu_t to clipboard" InputGestureText="Ctrl+X" Tag="ClipCut" Click="Cmd_Click"/>
                 <MenuItem Header="_Paste" InputGestureText="Ctrl+V" Tag="ClipPaste" Click="Cmd_Click"/>
                 <Separator/>
+                <MenuItem Header="Co_mpare files..." InputGestureText="Ctrl+Shift+C" Tag="CompareFiles" Click="Cmd_Click"
+                          ToolTip="Compare the file selected in the left panel with the one in the right panel, by line or by content"/>
+                <Separator/>
                 <MenuItem Header="P_roperties" InputGestureText="Alt+Enter" Tag="Properties" Click="Cmd_Click"/>
                 <Separator/>
                 <MenuItem Header="E_xit" InputGestureText="Alt+F4" Tag="Exit" Click="Cmd_Click"/>
@@ -53,6 +56,8 @@
                           IsCheckable="True" Tag="ToggleHidden" Click="Cmd_Click"/>
                 <Separator/>
                 <MenuItem Header="S_wap panels" InputGestureText="Ctrl+U" Tag="Swap" Click="Cmd_Click"/>
+                <MenuItem Header="S_ynchronize other panel..." InputGestureText="Ctrl+Shift+S" Tag="Sync" Click="Cmd_Click"
+                          ToolTip="Make the other panel's folder a copy of this one: copy new files, update older ones, delete extra ones. Shows the changes first."/>
                 <MenuItem Header="_Target = Source" InputGestureText="Ctrl+." Tag="SameFolder" Click="Cmd_Click"/>
                 <Separator/>
                 <MenuItem Header="Open in _Explorer" Tag="Explorer" Click="Cmd_Click"/>

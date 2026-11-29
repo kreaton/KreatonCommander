@@ -36,6 +36,9 @@ To get a newer version later, open **Help → Check for updates**. While the app
 - **Zip files open like folders** (.zip, .jar, .nupkg, .vsix), read-only: view, copy out and drag out.
 - **F3 viewer** for text (with encoding detection), hex (any file size) and images.
 - **Alt+F7 search** by name and/or text inside files, plain or regex.
+- **Synchronize panels** (Ctrl+Shift+S) makes the other panel's folder a copy of the active one, subfolders included. It copies new files, updates files that are older in the other panel and deletes files that are only there. Nothing changes until you have seen the counts and the full list and chosen **Sync**, and deleted files go to the Recycle Bin unless you untick it. Files that are newer in the other panel are left alone.
+- **Compare files** (Ctrl+Shift+C) compares the file selected in the left panel with the one in the right panel. *By line* shows the two side by side with changed, removed and added lines coloured, and F8 jumps to the next difference. *By content* compares the bytes and tells you whether the files are identical, or where they first differ.
+- Right-click the drive list for the drive's Windows properties.
 - **Ctrl+D** lists the 16 folders you use most, with keys 1–9, 0 and A–F. Pin a folder to keep it in place, or drag it to a new position, which pins it there. Click the pin again to unpin it.
 - **Command line** at the bottom runs in PowerShell by default. The shell, its arguments and the F4 editor are set in **Commands → Settings**.
 - **USB drives** show up in the drive list as soon as they're plugged in.
@@ -61,6 +64,8 @@ To get a newer version later, open **Help → Check for updates**. While the app
 | Search | Alt+F7 |
 | Drive list left / right | Alt+F1 / Alt+F2 |
 | Swap panels / other panel to this folder | Ctrl+U / Ctrl+. |
+| Synchronize the other panel with this one | Ctrl+Shift+S |
+| Compare the left and right file | Ctrl+Shift+C |
 | Show hidden files / refresh | Ctrl+H / Ctrl+R |
 | Properties | Alt+Enter |
 

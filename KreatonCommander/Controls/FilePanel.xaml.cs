@@ -241,6 +241,25 @@ public partial class FilePanel : UserControl
 
     private async void BrowseButton_Click(object sender, RoutedEventArgs e) => await BrowseFolderAsync();
 
+    // Right-click on the drive list (closed: the current drive; open: the drive under the mouse) shows its properties
+    private void DriveCombo_PreviewMouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (DriveCombo.SelectedItem is DriveEntry drive) ShowDriveProperties(drive);
+        e.Handled = true;
+    }
+
+    private void DriveItem_PreviewMouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is DriveEntry drive)
+        {
+            DriveCombo.IsDropDownOpen = false;
+            ShowDriveProperties(drive);
+        }
+        e.Handled = true;
+    }
+
+    private static void ShowDriveProperties(DriveEntry drive) => Native.ShowProperties(drive.Root);
+
     public Task NavigateAsync(string path, string? selectName = null, bool? focus = null) =>
         LoadAsync(path, selectName, null, -1, focus);
 

@@ -164,6 +164,8 @@ public partial class MainWindow : Window
             (Key.D, ModifierKeys.Control) => "Hotlist",
             (Key.O, ModifierKeys.Control) => "BrowseFolder",
             (Key.F, ModifierKeys.Control) => "Filter",
+            (Key.S, ctrlShift) => "Sync",
+            (Key.C, ctrlShift) when !inText => "CompareFiles",
             (Key.F1, ModifierKeys.Alt) => "DriveLeft",
             (Key.F2, ModifierKeys.Alt) => "DriveRight",
             (Key.R, ModifierKeys.Control) => "Refresh",
@@ -205,6 +207,8 @@ public partial class MainWindow : Window
             case "Hotlist": ShowHotlist(); break;
             case "BrowseFolder": await _active.BrowseFolderAsync(); break;
             case "Filter": _active.ShowFilter(); break;
+            case "Sync": await SyncPanelsAsync(); break;
+            case "CompareFiles": CompareFiles(); break;
             case "DriveLeft": LeftPanel.OpenDriveList(); break;
             case "DriveRight": RightPanel.OpenDriveList(); break;
             case "Refresh": await _active.RefreshAsync(focus: true); break;
@@ -433,6 +437,116 @@ public partial class MainWindow : Window
         {
             Warn($"{title} was cancelled.");
         }
+    }
+
+    /// <summary>
+    /// Makes the other panel's folder a copy of the active one: compares first (subfolders too), shows what
+    /// will change, and only then copies, updates and deletes.
+    /// </summary>
+    private async Task SyncPanelsAsync()
+    {
+        if (_active.InArchive || Other.InArchive)
+        {
+            Warn("Synchronizing works on folders only, not inside zip files.");
+            return;
+        }
+        var sync = new FolderSync(_active.CurrentPath, Other.CurrentPath);
+        if (sync.Problem() is { } problem)
+        {
+            Warn(problem);
+            return;
+        }
+
+        // 1. Compare
+        var compare = new ProgressDialog("Comparing folders") { Owner = this };
+        IsEnabled = false;
+        compare.Show();
+        try
+        {
+            // Created here, on the UI thread, so its reports come back to this thread
+            IProgress<OpProgress> report = new Progress<OpProgress>(compare.Report);
+            await Task.Run(() => sync.Compare(report, compare.Token));
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception ex) { Warn($"Comparing failed: {ex.Message}"); return; }
+        finally
+        {
+            compare.Finish();
+            IsEnabled = true;
+            Activate();
+        }
+
+        if (!sync.HasChanges)
+        {
+            var leftAlone = sync.Actions.Count(a => a.Kind == SyncKind.NewerInTarget);
+            MessageBox.Show(this,
+                "The folders are already in sync." +
+                (leftAlone > 0 ? $"\n\n{leftAlone} file(s) are newer in the target and were left alone." : ""),
+                "Synchronize panels", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        // 2. Confirm
+        var confirm = new SyncDialog(sync) { Owner = this };
+        if (confirm.ShowDialog() != true) return;
+
+        // 3. Execute
+        bool recycle = confirm.ToRecycleBin;
+        var run = new ProgressDialog("Synchronizing") { Owner = this };
+        IsEnabled = false;
+        run.Show();
+        bool cancelled = false;
+        try
+        {
+            IProgress<OpProgress> report = new Progress<OpProgress>(run.Report);
+            await Task.Run(() => sync.Execute(recycle, report, run.Token));
+        }
+        catch (OperationCanceledException) { cancelled = true; }
+        catch (Exception ex) { Warn($"Synchronizing failed: {ex.Message}"); }
+        finally
+        {
+            run.Finish();
+            IsEnabled = true;
+            Activate();
+        }
+
+        if (sync.Errors.Count > 0)
+        {
+            var shown = string.Join("\n", sync.Errors.Take(15));
+            if (sync.Errors.Count > 15) shown += $"\n... and {sync.Errors.Count - 15} more";
+            Warn($"Synchronizing finished with {sync.Errors.Count} problem(s):\n\n{shown}");
+        }
+        else if (cancelled)
+        {
+            Warn("Synchronizing was cancelled. The changes made before that are kept.");
+        }
+        await RefreshBothAsync();
+    }
+
+    /// <summary>Compares the file selected in the left panel with the one selected in the right panel.</summary>
+    private void CompareFiles()
+    {
+        var left = SingleFile(LeftPanel, "left");
+        if (left == null) return;
+        var right = SingleFile(RightPanel, "right");
+        if (right == null) return;
+
+        // Files inside a zip are extracted to a temporary folder first
+        var leftPath = LeftPanel.ExtractForUse([left]).FirstOrDefault();
+        var rightPath = RightPanel.ExtractForUse([right]).FirstOrDefault();
+        if (leftPath == null || rightPath == null) return;
+        new CompareWindow(leftPath, rightPath, left.FullPath, right.FullPath) { Owner = this }.Show();
+    }
+
+    /// <summary>The one marked file in a panel, or the file under the cursor when nothing is marked.</summary>
+    private FileItem? SingleFile(FilePanel panel, string side)
+    {
+        var picked = panel.GetSelectedOrCurrent();
+        if (picked.Count == 1 && !picked[0].IsDirectory) return picked[0];
+        Warn(picked.Count > 1
+            ? $"Mark only one file in the {side} panel (or none, to use the file under the cursor)."
+            : $"Put the cursor on a file in the {side} panel. Folders can't be compared this way – try Synchronize panels.");
+        return null;
     }
 
     private async Task RefreshBothAsync()
