@@ -82,6 +82,13 @@ public static partial class Shortcuts
             S("Ctrl+Enter", "File name to the command line"),
             S("F1", "This list"),
         ]),
+        new("Most used folders (Ctrl+D)", "Drag a folder to a new place to pin it there; click its pin to unpin.",
+        [
+            S("1–9 / 0 / A–F", "Open folder 1 to 16"),
+            S("Space", "Pin or unpin"),
+            S("Ctrl+↑ / Ctrl+↓", "Move up or down (pins it)"),
+            S("Del", "Take off the list"),
+        ]),
         new("Viewer (F3)", null,
         [
             S("1 / 3", "Text / hex"),

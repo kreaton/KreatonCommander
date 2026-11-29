@@ -9,6 +9,13 @@ public sealed class FolderVisit
     public DateTime LastVisit { get; set; }
 }
 
+/// <summary>A folder pinned to a fixed position (0-based slot) in the Ctrl+D list.</summary>
+public sealed class PinnedFolder
+{
+    public string Path { get; set; } = "";
+    public int Slot { get; set; }
+}
+
 /// <summary>Persisted in %AppData%\KreatonCommander\settings.json.</summary>
 public sealed class AppSettings
 {
@@ -30,6 +37,7 @@ public sealed class AppSettings
     public string CommandArguments { get; set; } = "-NoExit -Command \"{0}\"";
 
     public List<FolderVisit> FolderVisits { get; set; } = [];
+    public List<PinnedFolder> PinnedFolders { get; set; } = [];
 
     public double Width { get; set; } = 1200;
     public double Height { get; set; } = 750;

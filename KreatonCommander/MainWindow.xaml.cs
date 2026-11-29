@@ -274,41 +274,24 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ most used folders (Ctrl+D)
 
+    /// <summary>Ctrl+D: the most used and pinned folders, opened over the active panel.</summary>
     private void ShowHotlist()
     {
-        var menu = new ContextMenu
-        {
-            PlacementTarget = _active,
-            Placement = PlacementMode.Relative,
-            HorizontalOffset = 30,
-            VerticalOffset = 60
-        };
-        var folders = _settings.MostUsed(10)
-            .Where(f => Directory.Exists(f.Path) || Archive.TrySplit(f.Path, out _, out _))
-            .ToList();
-        if (folders.Count == 0)
-            menu.Items.Add(new MenuItem { Header = "(no folders visited yet)", IsEnabled = false });
+        var panel = _active;
+        var list = new HotlistWindow(_settings,
+            path => Directory.Exists(path) || Archive.TrySplit(path, out _, out _),
+            async path => await panel.NavigateAsync(path, focus: true))
+        { Owner = this };
 
-        for (int i = 0; i < folders.Count; i++)
-        {
-            var folder = folders[i];
-            var key = i == 9 ? "0" : (i + 1).ToString();
-            var item = new MenuItem
-            {
-                // "_1" makes the digit an access key; a literal underscore in a path is doubled.
-                Header = $"_{key}   {folder.Path.Replace("_", "__")}",
-                InputGestureText = $"{folder.Count}x"
-            };
-            item.Click += async (_, _) => await _active.NavigateAsync(folder.Path, focus: true);
-            menu.Items.Add(item);
-        }
-        menu.Items.Add(new Separator());
-        var clear = new MenuItem { Header = "_Clear list" };
-        clear.Click += (_, _) => { _settings.FolderVisits.Clear(); _settings.Save(); };
-        menu.Items.Add(clear);
-        menu.Closed += (_, _) => _active.FocusList();
-        menu.IsOpen = true;
-        if (menu.Items[0] is MenuItem first) first.Focus();
+        // Top-left of the panel's file list, plus a little, in WPF units (PointToScreen gives device pixels)
+        var corner = panel.PointToScreen(new Point(20, 40));
+        var source = PresentationSource.FromVisual(this);
+        if (source?.CompositionTarget != null) corner = source.CompositionTarget.TransformFromDevice.Transform(corner);
+        list.Left = corner.X;
+        list.Top = corner.Y;
+        list.Closed += (_, _) => { Activate(); panel.FocusList(); };
+        list.Show();
+        list.Activate();
     }
 
     // ------------------------------------------------------------------ file operations
