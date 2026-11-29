@@ -329,9 +329,9 @@ public partial class HotlistWindow : Window
 
     // ------------------------------------------------------------------ closing
 
-    private void ClearHistory_Click(object sender, RoutedEventArgs e)
+    private void ClearUnpinned_Click(object sender, RoutedEventArgs e)
     {
-        _settings.FolderVisits.Clear();
+        Hotlist.ClearUnpinned(_settings);
         _settings.Save();
         Reload();
     }

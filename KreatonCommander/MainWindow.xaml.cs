@@ -162,6 +162,7 @@ public partial class MainWindow : Window
             (Key.T, ModifierKeys.Control) => "NewTab",
             (Key.W, ModifierKeys.Control) => "CloseTab",
             (Key.D, ModifierKeys.Control) => "Hotlist",
+            (Key.O, ModifierKeys.Control) => "BrowseFolder",
             (Key.F1, ModifierKeys.Alt) => "DriveLeft",
             (Key.F2, ModifierKeys.Alt) => "DriveRight",
             (Key.R, ModifierKeys.Control) => "Refresh",
@@ -201,6 +202,7 @@ public partial class MainWindow : Window
             case "NextTab": _active.NextTab(1); break;
             case "PrevTab": _active.NextTab(-1); break;
             case "Hotlist": ShowHotlist(); break;
+            case "BrowseFolder": await _active.BrowseFolderAsync(); break;
             case "DriveLeft": LeftPanel.OpenDriveList(); break;
             case "DriveRight": RightPanel.OpenDriveList(); break;
             case "Refresh": await _active.RefreshAsync(focus: true); break;

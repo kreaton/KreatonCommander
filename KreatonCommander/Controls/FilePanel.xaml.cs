@@ -222,6 +222,23 @@ public partial class FilePanel : UserControl
 
     // ------------------------------------------------------------------ loading
 
+    /// <summary>Opens the Windows folder picker and shows the chosen folder in this panel.</summary>
+    public async Task BrowseFolderAsync()
+    {
+        PanelActivated?.Invoke(this, EventArgs.Empty);
+        var dialog = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = "Open folder in this panel",
+            InitialDirectory = Directory.Exists(RealFolder) ? RealFolder : "",
+        };
+        if (dialog.ShowDialog(Window.GetWindow(this)) == true)
+            await NavigateAsync(dialog.FolderName, focus: true);
+        else
+            FocusList();
+    }
+
+    private async void BrowseButton_Click(object sender, RoutedEventArgs e) => await BrowseFolderAsync();
+
     public Task NavigateAsync(string path, string? selectName = null, bool? focus = null) =>
         LoadAsync(path, selectName, null, -1, focus);
 

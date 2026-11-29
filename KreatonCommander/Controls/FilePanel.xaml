@@ -31,6 +31,15 @@
             <ComboBox x:Name="DriveCombo" Width="150" DisplayMemberPath="Display"
                       SelectionChanged="DriveCombo_SelectionChanged" DropDownOpened="DriveCombo_DropDownOpened"
                       DropDownClosed="DriveCombo_DropDownClosed"/>
+            <Button DockPanel.Dock="Right" Click="BrowseButton_Click" Focusable="False" Cursor="Hand"
+                    Padding="6,1" Background="Transparent" BorderThickness="0"
+                    ToolTip="Choose a folder to open in this panel (Ctrl+O)">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE838;" FontSize="14"
+                               Foreground="#2B3A9E" VerticalAlignment="Center"/>
+                    <TextBlock Text="Browse…" Margin="5,0,0,0" Foreground="#2B3A9E" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
             <TextBlock x:Name="FreeSpaceText" VerticalAlignment="Center" Margin="8,0" Foreground="#666"/>
         </DockPanel>
 

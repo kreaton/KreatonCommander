@@ -27,7 +27,7 @@
                     BorderBrush="#E3E6EE" BorderThickness="0,1,0,0">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center">
-                        <Hyperlink Click="ClearHistory_Click" ToolTip="Forget how often folders were visited. Pinned folders stay.">Clear history</Hyperlink>
+                        <Hyperlink Click="ClearUnpinned_Click" ToolTip="Take every folder that isn't pinned off the list. Pinned folders stay where they are.">Clear unpinned</Hyperlink>
                     </TextBlock>
                     <TextBlock Foreground="#5B6475" FontSize="12" TextWrapping="Wrap" Margin="0,0,12,0"
                                Text="Drag a folder to move it – that pins it there. Click the pin to unpin. Space pins, Ctrl+↑/↓ moves, Del removes."/>

@@ -56,6 +56,7 @@ To get a newer version later, open **Help → Check for updates**. While the app
 | Mark or unmark by pattern / invert | Num + / Num − / Num * |
 | New tab / close tab / next tab | Ctrl+T / Ctrl+W / Ctrl+Tab |
 | Most used folders | Ctrl+D |
+| Choose a folder for the active panel | Ctrl+O |
 | Search | Alt+F7 |
 | Drive list left / right | Alt+F1 / Alt+F2 |
 | Swap panels / other panel to this folder | Ctrl+U / Ctrl+. |

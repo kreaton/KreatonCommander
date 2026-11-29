@@ -74,6 +74,7 @@ public static partial class Shortcuts
         new("Commands", "The command line runs in PowerShell by default; see Commands → Settings.",
         [
             S("Ctrl+D", "Most used folders"),
+            S("Ctrl+O", "Choose a folder to open in this panel"),
             S("Alt+F7", "Search names and text in files"),
             S("Ctrl+R", "Refresh"),
             S("Ctrl+H", "Show hidden and system files"),

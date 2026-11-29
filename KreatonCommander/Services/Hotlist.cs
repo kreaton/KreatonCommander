@@ -83,6 +83,10 @@ public static class Hotlist
         else settings.PinnedFolders.Add(new PinnedFolder { Path = path, Slot = index });
     }
 
+    /// <summary>Takes every unpinned folder off the list (forgets its visits); pinned folders stay.</summary>
+    public static void ClearUnpinned(AppSettings settings) =>
+        settings.FolderVisits.RemoveAll(v => !settings.PinnedFolders.Any(p => Same(p.Path, v.Path)));
+
     /// <summary>Takes a folder off the list: unpins it and forgets its visits.</summary>
     public static void Remove(AppSettings settings, string path)
     {
