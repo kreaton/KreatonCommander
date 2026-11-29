@@ -23,8 +23,8 @@ public sealed record SyncAction(SyncKind Kind, string Relative, bool IsDirectory
 }
 
 /// <summary>
-/// Makes a target folder a copy of a source folder, subfolders included: copies new files, updates files
-/// that are older in the target, and deletes what is only in the target. <see cref="Compare"/> only looks;
+/// Makes a target folder a copy of a source folder (with its subfolders, or only the files directly in it):
+/// copies new files, updates files that are older in the target, and deletes what is only in the target. <see cref="Compare"/> only looks;
 /// <see cref="Execute"/> changes the target. Folder links (junctions, symlinks) are never followed or deleted.
 /// </summary>
 public sealed class FolderSync
@@ -36,11 +36,14 @@ public sealed class FolderSync
 
     public string Source { get; }
     public string Target { get; }
+    /// <summary>False: only the files directly in the folders; subfolders on both sides are left alone.</summary>
+    public bool IncludeSubfolders { get; }
     public List<SyncAction> Actions { get; } = [];
     public List<string> Errors { get; } = [];
 
-    public FolderSync(string source, string target)
+    public FolderSync(string source, string target, bool includeSubfolders = true)
     {
+        IncludeSubfolders = includeSubfolders;
         Source = Path.TrimEndingDirectorySeparator(Path.GetFullPath(source));
         Target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(target));
     }
@@ -83,6 +86,9 @@ public sealed class FolderSync
             var childRel = Path.Combine(rel, name);
             dst.TryGetValue(name, out var d);
 
+            // Files only: anything that is a folder on either side is left alone
+            if (!IncludeSubfolders && (s is DirectoryInfo || d is DirectoryInfo)) continue;
+
             if (IsLink(s) || (d != null && IsLink(d)))
             {
                 Actions.Add(new SyncAction(SyncKind.Skipped, childRel, true, 0, 0));
@@ -112,6 +118,7 @@ public sealed class FolderSync
         foreach (var (name, d) in dst.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
         {
             if (src.ContainsKey(name)) continue;
+            if (!IncludeSubfolders && d is DirectoryInfo) continue;
             var childRel = Path.Combine(rel, name);
             Actions.Add(IsLink(d) ? new SyncAction(SyncKind.Skipped, childRel, true, 0, 0) : DeleteAction(childRel, d));
         }

@@ -1,0 +1,50 @@
+<Window x:Class="KreatonCommander.Dialogs.SyncScopeDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Synchronize panels" Icon="/Assets/KreatonCommander.ico"
+        Width="560" SizeToContent="Height" ResizeMode="NoResize" FontSize="13" Background="#F4F5F9"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Window.Resources>
+        <Style x:Key="Choice" TargetType="Button">
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Padding" Value="14,10"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#D5DAE6"/>
+        </Style>
+    </Window.Resources>
+    <StackPanel>
+        <Border Padding="20,14" BorderBrush="#F2B21B" BorderThickness="0,0,0,3">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#1E2A78" Offset="0"/>
+                    <GradientStop Color="#2F55D4" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.Background>
+            <StackPanel>
+                <TextBlock Text="What should be synchronized?" Foreground="White" FontSize="17" FontWeight="SemiBold"/>
+                <TextBlock x:Name="FoldersText" Foreground="#C8D2F5" Margin="0,6,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+
+        <StackPanel Margin="20,16,20,8">
+            <Button x:Name="AllButton" Style="{StaticResource Choice}" Click="All_Click">
+                <StackPanel>
+                    <TextBlock Text="This folder and all its subfolders" FontWeight="SemiBold"/>
+                    <TextBlock Text="The whole tree: subfolders are copied, updated and deleted too." Foreground="#5B6475" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Button>
+            <Button x:Name="TopButton" Style="{StaticResource Choice}" Click="Top_Click">
+                <StackPanel>
+                    <TextBlock Text="Only the files in this folder" FontWeight="SemiBold"/>
+                    <TextBlock Text="Subfolders on both sides are left alone." Foreground="#5B6475" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Button>
+            <TextBlock Text="Nothing changes yet: you see every change and confirm it next." Foreground="#5B6475" Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <Border Padding="20,10" Background="White" BorderBrush="#E3E6EE" BorderThickness="0,1,0,0">
+            <Button Content="Cancel" MinWidth="90" Padding="12,5" IsCancel="True" HorizontalAlignment="Right"/>
+        </Border>
+    </StackPanel>
+</Window>

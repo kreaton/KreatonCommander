@@ -28,6 +28,8 @@ public sealed class AppSettings
     public int RightActiveTab { get; set; }
 
     public bool ShowHidden { get; set; } = true;
+    /// <summary>Last choice in Synchronize panels: subfolders too, or only this folder's files.</summary>
+    public bool SyncSubfolders { get; set; } = true;
     public string Editor { get; set; } = "notepad.exe";
 
     /// <summary>Program that runs the bottom command line.</summary>

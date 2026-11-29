@@ -450,12 +450,17 @@ public partial class MainWindow : Window
             Warn("Synchronizing works on folders only, not inside zip files.");
             return;
         }
-        var sync = new FolderSync(_active.CurrentPath, Other.CurrentPath);
-        if (sync.Problem() is { } problem)
+        var check = new FolderSync(_active.CurrentPath, Other.CurrentPath);
+        if (check.Problem() is { } problem)
         {
             Warn(problem);
             return;
         }
+
+        // 0. Subfolders too, or only this folder's files?
+        if (SyncScopeDialog.Ask(this, check.Source, check.Target, _settings.SyncSubfolders) is not { } subfolders) return;
+        _settings.SyncSubfolders = subfolders;
+        var sync = new FolderSync(check.Source, check.Target, subfolders);
 
         // 1. Compare
         var compare = new ProgressDialog("Comparing folders") { Owner = this };
@@ -480,7 +485,7 @@ public partial class MainWindow : Window
         {
             var leftAlone = sync.Actions.Count(a => a.Kind == SyncKind.NewerInTarget);
             MessageBox.Show(this,
-                "The folders are already in sync." +
+                (subfolders ? "The folders are already in sync." : "The files in the folders are already in sync.") +
                 (leftAlone > 0 ? $"\n\n{leftAlone} file(s) are newer in the target and were left alone." : ""),
                 "Synchronize panels", MessageBoxButton.OK, MessageBoxImage.Information);
             return;

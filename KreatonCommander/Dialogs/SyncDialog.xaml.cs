@@ -15,6 +15,9 @@ public partial class SyncDialog : Window
         InitializeComponent();
         SourceText.Text = sync.Source;
         TargetText.Text = sync.Target;
+        ScopeText.Text = sync.IncludeSubfolders
+            ? "This folder and all its subfolders"
+            : "Only the files in this folder (subfolders left alone)";
 
         var a = sync.Actions;
         var copies = a.Where(x => x.Kind == SyncKind.Copy).ToList();
