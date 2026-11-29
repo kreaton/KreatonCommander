@@ -1,7 +1,7 @@
 <Window x:Class="KreatonCommander.Search.SearchWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Find Files" Width="980" Height="640" FontSize="13"
+        Title="Find Files" Icon="/Assets/KreatonCommander.ico" Width="980" Height="640" FontSize="13"
         WindowStartupLocation="CenterOwner" PreviewKeyDown="Window_PreviewKeyDown" Closing="Window_Closing">
     <DockPanel Margin="10">
         <Grid DockPanel.Dock="Top">
