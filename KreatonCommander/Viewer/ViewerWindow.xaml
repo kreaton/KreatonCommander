@@ -14,6 +14,7 @@
             </MenuItem>
             <MenuItem Header="_View">
                 <MenuItem x:Name="MenuText" Header="_Text" InputGestureText="1" Click="ModeText_Click"/>
+                <MenuItem x:Name="MenuMarkdown" Header="_Markdown" InputGestureText="2" Click="ModeMarkdown_Click"/>
                 <MenuItem x:Name="MenuHex" Header="_Hex" InputGestureText="3" Click="ModeHex_Click"/>
                 <MenuItem x:Name="MenuImage" Header="_Image" InputGestureText="4" Click="ModeImage_Click"/>
                 <Separator/>
@@ -49,7 +50,7 @@
             </DockPanel>
         </Border>
 
-        <Grid>
+        <Grid x:Name="ContentGrid">
             <TextBox x:Name="TextView" IsReadOnly="True" FontFamily="Consolas" FontSize="13"
                      BorderThickness="0" AcceptsReturn="True" AcceptsTab="True" IsUndoEnabled="False"
                      IsInactiveSelectionHighlightEnabled="True"

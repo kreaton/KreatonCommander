@@ -5,13 +5,15 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using KreatonCommander.Services;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
 
 namespace KreatonCommander.Viewer;
 
-/// <summary>Lister-style viewer (F3): text, hex and image modes.</summary>
+/// <summary>Lister-style viewer (F3): text, Markdown, hex and image modes.</summary>
 public partial class ViewerWindow : Window
 {
-    private enum Mode { Text, Hex, Image }
+    private enum Mode { Text, Markdown, Hex, Image }
 
     private const int MaxTextBytes = 10 * 1024 * 1024;
     private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -27,6 +29,9 @@ public partial class ViewerWindow : Window
     private string _encodingKey = "auto";
     private string _encodingName = "";
     private string _imageInfo = "";
+    private bool _isMarkdown;
+    private WebView2? _web;
+    private Task<WebView2>? _webReady;
 
     public ViewerWindow(string path)
     {
@@ -51,6 +56,8 @@ public partial class ViewerWindow : Window
             _length = new FileInfo(path).Length;
             _isImage = ImageExtensions.Contains(Path.GetExtension(path));
             MenuImage.IsEnabled = _isImage;
+            _isMarkdown = MarkdownPage.IsMarkdown(path);
+            MenuMarkdown.IsEnabled = _isMarkdown;
 
             if (_isImage && TryLoadImage())
             {
@@ -66,7 +73,7 @@ public partial class ViewerWindow : Window
                 fs.ReadAtLeast(_bytes, count, throwOnEndOfStream: false);
             }
             _truncated = _length > MaxTextBytes;
-            SetMode(LooksBinary(_bytes) ? Mode.Hex : Mode.Text);
+            SetMode(LooksBinary(_bytes) ? Mode.Hex : _isMarkdown ? Mode.Markdown : Mode.Text);
         }
         catch (Exception ex)
         {
@@ -109,11 +116,14 @@ public partial class ViewerWindow : Window
     private void SetMode(Mode mode, bool decode = true)
     {
         if (mode == Mode.Image && ImageView.Source == null) return;
+        if (mode == Mode.Markdown && !_isMarkdown) return;
         _mode = mode;
         TextView.Visibility = mode == Mode.Text ? Visibility.Visible : Visibility.Collapsed;
+        if (_web != null) _web.Visibility = mode == Mode.Markdown ? Visibility.Visible : Visibility.Collapsed;
         HexPanel.Visibility = mode == Mode.Hex ? Visibility.Visible : Visibility.Collapsed;
         ImagePanel.Visibility = mode == Mode.Image ? Visibility.Visible : Visibility.Collapsed;
         MenuText.IsChecked = mode == Mode.Text;
+        MenuMarkdown.IsChecked = mode == Mode.Markdown;
         MenuHex.IsChecked = mode == Mode.Hex;
         MenuImage.IsChecked = mode == Mode.Image;
 
@@ -122,6 +132,12 @@ public partial class ViewerWindow : Window
             if (_bytes.Length == 0 && _length > 0) ReloadBytes();
             DecodeText();
             TextView.Focus();
+        }
+        else if (mode == Mode.Markdown)
+        {
+            if (_bytes.Length == 0 && _length > 0) ReloadBytes();
+            DecodeText();
+            ShowMarkdown();
         }
         else if (mode == Mode.Hex)
         {
@@ -146,6 +162,101 @@ public partial class ViewerWindow : Window
             _truncated = _length > MaxTextBytes;
         }
         catch { _bytes = []; }
+    }
+
+    // ------------------------------------------------------------------ Markdown
+
+    private async void ShowMarkdown()
+    {
+        var path = _path;
+        var html = MarkdownPage.Build(TextView.Text, Path.GetFileName(path));
+        try
+        {
+            var web = await EnsureWebAsync();
+            if (_path != path || _mode != Mode.Markdown) return;   // moved on while WebView2 started
+            web.Visibility = Visibility.Visible;
+            // Relative images and links resolve against the file's own folder
+            web.CoreWebView2.SetVirtualHostNameToFolderMapping(MarkdownPage.DocHost, Path.GetDirectoryName(path)!,
+                CoreWebView2HostResourceAccessKind.Allow);
+            web.NavigateToString(html);
+            web.Focus();
+        }
+        catch (Exception ex)
+        {
+            // No WebView2 runtime, or the page is too large for it: show the text instead
+            _isMarkdown = false;
+            MenuMarkdown.IsEnabled = false;
+            SetMode(Mode.Text);
+            StatusText.Text += "     Markdown view unavailable: " + ex.Message;
+        }
+    }
+
+    private Task<WebView2> EnsureWebAsync() => _webReady ??= CreateWebAsync();
+
+    private async Task<WebView2> CreateWebAsync()
+    {
+        var web = new WebView2 { Visibility = Visibility.Collapsed };
+        ContentGrid.Children.Add(web);
+        var dataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "KreatonCommander", "WebView2");
+        var env = await CoreWebView2Environment.CreateAsync(null, dataFolder);
+        await web.EnsureCoreWebView2Async(env);
+        var core = web.CoreWebView2;
+        core.Settings.AreDevToolsEnabled = false;
+        core.Settings.IsStatusBarEnabled = false;
+        core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+        core.NavigationStarting += Web_NavigationStarting;
+        core.NewWindowRequested += (_, e) => { e.Handled = true; OpenLink(e.Uri); };
+        core.WebMessageReceived += Web_MessageReceived;
+        _web = web;
+        return web;
+    }
+
+    // The page itself is loaded with NavigateToString; any other navigation is a clicked link
+    private void Web_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
+    {
+        if (e.Uri.StartsWith("data:", StringComparison.OrdinalIgnoreCase) || e.Uri == "about:blank") return;
+        e.Cancel = true;
+        OpenLink(e.Uri);
+    }
+
+    /// <summary>Links to files next to the document open in the viewer (or their program); web links in the browser.</summary>
+    private void OpenLink(string uri)
+    {
+        if (!Uri.TryCreate(uri, UriKind.Absolute, out var u)) return;
+        if (u.Host.Equals(MarkdownPage.DocHost, StringComparison.OrdinalIgnoreCase))
+        {
+            var dir = Path.GetDirectoryName(_path)!;
+            var local = Path.GetFullPath(Path.Combine(dir, Uri.UnescapeDataString(u.AbsolutePath.TrimStart('/'))));
+            if (File.Exists(local)) LoadFile(local);
+            else if (Directory.Exists(local)) ShellOpen(local);
+            else StatusText.Text = $"Not found: {local}";
+            return;
+        }
+        if (u.Scheme is "http" or "https" or "mailto") ShellOpen(uri);
+    }
+
+    private void ShellOpen(string target)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target) { UseShellExecute = true }); }
+        catch (Exception ex) { StatusText.Text = ex.Message; }
+    }
+
+    private void Web_MessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        switch (e.TryGetWebMessageAsString())
+        {
+            case "escape": Close(); break;
+            case "1": SetMode(Mode.Text); break;
+            case "3": SetMode(Mode.Hex); break;
+            case "4": SetMode(Mode.Image); break;
+            case "n": Step(1); break;
+            case "p": Step(-1); break;
+            case "f3": FindNext(); break;
+            case "ctrl+f": ShowFind(); break;
+            case "ctrl++" or "ctrl+=": ChangeFont(1); break;
+            case "ctrl+-": ChangeFont(-1); break;
+        }
     }
 
     // ------------------------------------------------------------------ encoding
@@ -288,6 +399,7 @@ public partial class ViewerWindow : Window
             case Key.F3: FindNext(); break;
             case Key.F when mods == ModifierKeys.Control: ShowFind(); break;
             case Key.D1 or Key.NumPad1 when mods == ModifierKeys.None: SetMode(Mode.Text); break;
+            case Key.D2 or Key.NumPad2 when mods == ModifierKeys.None: SetMode(Mode.Markdown); break;
             case Key.D3 or Key.NumPad3 when mods == ModifierKeys.None: SetMode(Mode.Hex); break;
             case Key.D4 or Key.NumPad4 when mods == ModifierKeys.None: SetMode(Mode.Image); break;
             case Key.W when mods == ModifierKeys.None: ToggleWrap(); break;
@@ -303,6 +415,7 @@ public partial class ViewerWindow : Window
     private void FocusContent()
     {
         if (_mode == Mode.Hex) HexViewer.Focus();
+        else if (_mode == Mode.Markdown && _web != null) _web.Focus();
         else TextView.Focus();
     }
 
@@ -319,9 +432,11 @@ public partial class ViewerWindow : Window
         TextView.FontSize = Math.Clamp(TextView.FontSize + delta, 7, 40);
         HexViewer.FontSize = TextView.FontSize;
         HexViewer.Redraw();
+        if (_web != null) _web.ZoomFactor = TextView.FontSize / 13.0;
     }
 
     private void ModeText_Click(object sender, RoutedEventArgs e) => SetMode(Mode.Text);
+    private void ModeMarkdown_Click(object sender, RoutedEventArgs e) => SetMode(Mode.Markdown);
     private void ModeHex_Click(object sender, RoutedEventArgs e) => SetMode(Mode.Hex);
     private void ModeImage_Click(object sender, RoutedEventArgs e) => SetMode(Mode.Image);
     private void Wrap_Click(object sender, RoutedEventArgs e) { ToggleWrap(); MenuWrap.IsChecked = TextView.TextWrapping == TextWrapping.Wrap; }
@@ -333,5 +448,9 @@ public partial class ViewerWindow : Window
     private void Next_Click(object sender, RoutedEventArgs e) => Step(1);
     private void Prev_Click(object sender, RoutedEventArgs e) => Step(-1);
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
-    private void Window_Closed(object? sender, EventArgs e) => HexViewer.Close();
+    private void Window_Closed(object? sender, EventArgs e)
+    {
+        HexViewer.Close();
+        _web?.Dispose();
+    }
 }

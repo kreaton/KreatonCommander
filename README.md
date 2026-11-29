@@ -34,7 +34,7 @@ To get a newer version later, open **Help → Check for updates**. While the app
 - **Real Windows icons and the Windows right-click menu**, including *Send to*, *Open with* and *New*.
 - **Drag and drop.** Between panels it copies; hold Shift to move. A folder dragged in from Explorer opens in the panel; hold Ctrl to copy or Shift to move into it instead. You can also drag files out to Explorer and other apps.
 - **Zip files open like folders** (.zip, .jar, .nupkg, .vsix), read-only: view, copy out and drag out.
-- **F3 viewer** for text (with encoding detection), hex (any file size) and images.
+- **F3 viewer** for text (with encoding detection), rendered Markdown (.md files open rendered; press 1 for the plain text, 2 to go back), hex (any file size) and images.
 - **Alt+F7 search** by name and/or text inside files, plain or regex.
 - **Synchronize panels** (Ctrl+Shift+S) makes the other panel's folder a copy of the active one, subfolders included. It copies new files, updates files that are older in the other panel and deletes files that are only there. Nothing changes until you have seen the counts and the full list and chosen **Sync**, and deleted files go to the Recycle Bin unless you untick it. Files that are newer in the other panel are left alone.
 - **Compare files** (Ctrl+Shift+C) compares the file selected in the left panel with the one in the right panel. *By line* shows the two side by side with changed, removed and added lines coloured, and F8 jumps to the next difference. *By content* compares the bytes and tells you whether the files are identical, or where they first differ.

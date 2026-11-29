@@ -95,7 +95,7 @@ public static partial class Shortcuts
         ]),
         new("Viewer (F3)", null,
         [
-            S("1 / 3", "Text / hex"),
+            S("1 / 2 / 3 / 4", "Text / Markdown / hex / image"),
             S("W", "Word wrap"),
             S("Ctrl+F / F3", "Find / find next"),
             S("N / P", "Next / previous file"),
