@@ -46,6 +46,7 @@
             <MenuItem Header="_Commands">
                 <MenuItem Header="Most used _folders..." InputGestureText="Ctrl+D" Tag="Hotlist" Click="Cmd_Click"/>
                 <MenuItem Header="_Open folder..." InputGestureText="Ctrl+O" Tag="BrowseFolder" Click="Cmd_Click"/>
+                <MenuItem Header="F_ilter names..." InputGestureText="Ctrl+F" Tag="Filter" Click="Cmd_Click"/>
                 <MenuItem Header="_Search files..." InputGestureText="Alt+F7" Tag="Search" Click="Cmd_Click"/>
                 <MenuItem Header="_Refresh" InputGestureText="Ctrl+R" Tag="Refresh" Click="Cmd_Click"/>
                 <MenuItem x:Name="ShowHiddenMenu" Header="Show _hidden/system files" InputGestureText="Ctrl+H"

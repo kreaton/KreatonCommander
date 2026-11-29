@@ -28,6 +28,7 @@ public static partial class Shortcuts
             S("Ctrl+PgDn", "Open folder under the cursor"),
             S("Shift+Enter", "Open with Windows (e.g. a zip in its own app)"),
             S("A–Z", "Jump to a file by typing its name"),
+            S("Ctrl+F", "Filter: show only names containing the text (Esc clears)"),
             S("Alt+F1 / Alt+F2", "Drive list, left / right panel"),
             S("Right-click / Menu key", "Windows right-click menu"),
             S("Alt+Enter", "Properties"),

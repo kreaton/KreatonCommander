@@ -75,6 +75,8 @@ public partial class FilePanel : UserControl
 
     private List<FileItem> _items = [];
     private ListCollectionView? _view;
+    private string _filter = "";
+    private string[]? _filterPatterns;   // set when the filter has * or ?
     private string _sortMember = "Name";
     private ListSortDirection _sortDir = ListSortDirection.Ascending;
     private FileSystemWatcher? _watcher;
@@ -148,7 +150,7 @@ public partial class FilePanel : UserControl
     /// <summary>Marked items, or the item under the cursor when nothing is marked.</summary>
     public IReadOnlyList<FileItem> GetSelectedOrCurrent()
     {
-        var marked = _items.Where(i => i.IsMarked).ToList();
+        var marked = Visible.Where(i => i.IsMarked).ToList();
         if (marked.Count > 0) return marked;
         return CurrentItem is { IsParent: false } c ? [c] : [];
     }
@@ -296,8 +298,10 @@ public partial class FilePanel : UserControl
         if (_activeTab != null) _activeTab.Path = full;
         PathBox.Text = full;
         UpdateHeader();
+        if (moved) ClearFilterState();   // a filter belongs to one folder; a refresh keeps it
         _items = location.Items;
         _view = new ListCollectionView(_items) { CustomSort = new FileItemComparer(_sortMember, _sortDir) };
+        if (_filter.Length > 0) _view.Filter = FilterMatches;
         FileGrid.ItemsSource = _view;
         ApplySortGlyph();
         UpdateDriveCombo();
@@ -558,6 +562,97 @@ public partial class FilePanel : UserControl
         }
     }
 
+    // ------------------------------------------------------------------ filter (Ctrl+F)
+
+    /// <summary>The rows shown now: all of them, or the ones the filter lets through.</summary>
+    private IEnumerable<FileItem> Visible => _view?.Cast<FileItem>() ?? _items;
+
+    public bool IsFiltered => _filter.Length > 0;
+
+    /// <summary>Shows the filter bar and puts the cursor in it.</summary>
+    public void ShowFilter()
+    {
+        PanelActivated?.Invoke(this, EventArgs.Empty);
+        FilterBar.Visibility = Visibility.Visible;
+        FilterBox.Focus();
+        FilterBox.SelectAll();
+    }
+
+    private bool FilterMatches(object o)
+    {
+        if (o is not FileItem item || item.IsParent) return true;   // ".." always stays, to get out
+        return _filterPatterns != null
+            ? Wildcard.IsMatch(item.Name, _filterPatterns)
+            : item.Name.Contains(_filter, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void FilterBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        _filter = FilterBox.Text.Trim();
+        _filterPatterns = _filter.IndexOfAny(['*', '?']) >= 0 ? Wildcard.ParsePatterns(_filter, wrapBareWords: false) : null;
+        ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        if (_view == null) return;
+        var current = CurrentItem;
+        _view.Filter = _filter.Length > 0 ? FilterMatches : null;
+
+        int shown = Visible.Count(i => !i.IsParent), total = _items.Count(i => !i.IsParent);
+        FilterCount.Text = _filter.Length > 0 ? $"{shown} of {total}" : "";
+        FilterBox.Foreground = _filter.Length > 0 && shown == 0 ? Brushes.Firebrick : Brushes.Black;
+
+        // Keep the cursor where it was if that row is still shown, otherwise go to the first match
+        var target = current != null && !current.IsParent && _view.Contains(current) && FilterMatches(current)
+            ? current
+            : Visible.FirstOrDefault(i => !i.IsParent) ?? Visible.FirstOrDefault();
+        if (target != null) SetCursor(target, false);
+        UpdateStatus();
+    }
+
+    private void FilterBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Escape:
+                CloseFilter();
+                e.Handled = true;
+                break;
+            case Key.Enter:
+            case Key.Down:
+            case Key.Tab when Keyboard.Modifiers == ModifierKeys.None:
+                FocusList();   // the filter stays; the list now works on the rows shown
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private void FilterClose_Click(object sender, RoutedEventArgs e) => CloseFilter();
+
+    /// <summary>Removes the filter and shows every row again, keeping the cursor on the same item.</summary>
+    public void CloseFilter()
+    {
+        var current = CurrentItem;
+        ClearFilterState();
+        if (_view != null) _view.Filter = null;
+        if (current != null) SetCursor(current, false);
+        UpdateStatus();
+        FocusList();
+    }
+
+    private void ClearFilterState()
+    {
+        _filter = "";
+        _filterPatterns = null;
+        FilterBar.Visibility = Visibility.Collapsed;
+        FilterCount.Text = "";
+        // Clearing the text would raise TextChanged and filter again; detach while clearing
+        FilterBox.TextChanged -= FilterBox_TextChanged;
+        FilterBox.Text = "";
+        FilterBox.TextChanged += FilterBox_TextChanged;
+    }
+
     // ------------------------------------------------------------------ marking
 
     private void ToggleMark(FileItem? item)
@@ -569,13 +664,13 @@ public partial class FilePanel : UserControl
 
     public void MarkAll(bool mark)
     {
-        foreach (var i in _items.Where(i => !i.IsParent)) i.IsMarked = mark;
+        foreach (var i in Visible.Where(i => !i.IsParent)) i.IsMarked = mark;
         UpdateStatus();
     }
 
     public void InvertMarks()
     {
-        foreach (var i in _items.Where(i => !i.IsParent && !i.IsDirectory)) i.IsMarked = !i.IsMarked;
+        foreach (var i in Visible.Where(i => !i.IsParent && !i.IsDirectory)) i.IsMarked = !i.IsMarked;
         UpdateStatus();
     }
 
@@ -585,7 +680,7 @@ public partial class FilePanel : UserControl
             mark ? "Mark files matching (e.g. *.txt;*.log):" : "Unmark files matching:", "*.*");
         if (text == null) return;
         var patterns = Wildcard.ParsePatterns(text, wrapBareWords: false);
-        foreach (var i in _items.Where(i => !i.IsParent && !i.IsDirectory))
+        foreach (var i in Visible.Where(i => !i.IsParent && !i.IsDirectory))
             if (Wildcard.IsMatch(i.Name, patterns)) i.IsMarked = mark;
         UpdateStatus();
         FocusList();
@@ -611,7 +706,7 @@ public partial class FilePanel : UserControl
     {
         long totalBytes = 0, markedBytes = 0;
         int files = 0, dirs = 0, mFiles = 0, mDirs = 0;
-        foreach (var i in _items)
+        foreach (var i in Visible)
         {
             if (i.IsParent) continue;
             if (i.IsDirectory) { dirs++; if (i.IsMarked) mDirs++; }
@@ -619,6 +714,7 @@ public partial class FilePanel : UserControl
             if (i.IsMarked && i.Size > 0) markedBytes += i.Size;
         }
         StatusText.Text = $"{Fmt.Human(markedBytes)} / {Fmt.Human(totalBytes)} in {mFiles} / {files} files, {mDirs} / {dirs} folders"
+                          + (_filter.Length > 0 ? "   (filtered)" : "")
                           + (InArchive ? "   (archive, read-only)" : "");
     }
 
@@ -675,6 +771,7 @@ public partial class FilePanel : UserControl
             case Key.Add: MarkByPattern(true); break;
             case Key.Subtract: MarkByPattern(false); break;
             case Key.Multiply: InvertMarks(); break;
+            case Key.Escape when _filter.Length > 0 || FilterBar.IsVisible: CloseFilter(); break;
             default: handled = false; break;
         }
         e.Handled = handled;

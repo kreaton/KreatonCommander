@@ -46,6 +46,23 @@
         <TextBox x:Name="PathBox" DockPanel.Dock="Top" Padding="4,3" BorderThickness="0"
                  FontWeight="SemiBold" KeyDown="PathBox_KeyDown"/>
 
+        <!-- Ctrl+F: show only names containing the typed text -->
+        <Border x:Name="FilterBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="#FFF4D6"
+                BorderBrush="#F2B21B" BorderThickness="0,0,0,1" Padding="6,2">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Click="FilterClose_Click" Focusable="False" Cursor="Hand"
+                        Background="Transparent" BorderThickness="0" Padding="4,0" ToolTip="Clear the filter (Esc)">
+                    <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE711;" FontSize="11" Foreground="#5B6475"/>
+                </Button>
+                <TextBlock x:Name="FilterCount" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0" Foreground="#5B6475"/>
+                <TextBlock DockPanel.Dock="Left" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE71C;"
+                           VerticalAlignment="Center" Foreground="#9A6700" Margin="0,1,6,0"
+                          ToolTip="Show only files and folders whose name contains this text. * and ? work as wildcards. Enter or Down goes to the list, Esc clears."/>
+                <TextBox x:Name="FilterBox" BorderThickness="0" Background="Transparent" VerticalContentAlignment="Center"
+                         TextChanged="FilterBox_TextChanged" PreviewKeyDown="FilterBox_PreviewKeyDown"/>
+            </DockPanel>
+        </Border>
+
         <Border DockPanel.Dock="Bottom" Background="#F3F3F3" BorderBrush="#DDD" BorderThickness="0,1,0,0">
             <TextBlock x:Name="StatusText" Margin="4,2" TextTrimming="CharacterEllipsis"/>
         </Border>

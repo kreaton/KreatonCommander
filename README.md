@@ -55,6 +55,7 @@ To get a newer version later, open **Help → Check for updates**. While the app
 | Mark / mark all / unmark all | Insert or Space / Ctrl+A / Ctrl+Shift+A |
 | Mark or unmark by pattern / invert | Num + / Num − / Num * |
 | New tab / close tab / next tab | Ctrl+T / Ctrl+W / Ctrl+Tab |
+| Filter the panel by name (Esc clears) | Ctrl+F |
 | Most used folders | Ctrl+D |
 | Choose a folder for the active panel | Ctrl+O |
 | Search | Alt+F7 |
@@ -67,7 +68,7 @@ Press **F1** in the app for the full list. It opens in its own window that can s
 
 ## Good to know
 
-- Letters typed in a panel jump to the first matching file.
+- Letters typed in a panel jump to the first matching file. **Ctrl+F** instead shows only the files and folders whose name contains what you type (`*` and `?` work too). Copy, delete and marking then work on the rows shown; Esc or opening another folder brings the rest back.
 - Space on a folder calculates its size.
 - Panels refresh by themselves when files change on disk.
 - Your tabs, window position, settings and most used folders are kept in `%AppData%\KreatonCommander\settings.json`.
