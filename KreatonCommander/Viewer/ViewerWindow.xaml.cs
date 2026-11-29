@@ -1,0 +1,337 @@
+using System.Globalization;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media.Imaging;
+using KreatonCommander.Services;
+
+namespace KreatonCommander.Viewer;
+
+/// <summary>Lister-style viewer (F3): text, hex and image modes.</summary>
+public partial class ViewerWindow : Window
+{
+    private enum Mode { Text, Hex, Image }
+
+    private const int MaxTextBytes = 10 * 1024 * 1024;
+    private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+        { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".tif", ".tiff", ".webp", ".jxr", ".wdp" };
+
+    private string _path = "";
+    private long _length;
+    private byte[] _bytes = [];
+    private bool _truncated;
+    private bool _isImage;
+    private bool _hexOpen;
+    private Mode _mode;
+    private string _encodingKey = "auto";
+    private string _encodingName = "";
+    private string _imageInfo = "";
+
+    public ViewerWindow(string path)
+    {
+        InitializeComponent();
+        HexViewer.ScrollBar = HexScroll;
+        CheckEncodingMenu();
+        LoadFile(path);
+    }
+
+    private void LoadFile(string path)
+    {
+        HexViewer.Close();
+        _hexOpen = false;
+        _path = path;
+        Title = $"Viewer - {path}";
+        TextView.Clear();
+        ImageView.Source = null;
+        _imageInfo = "";
+
+        try
+        {
+            _length = new FileInfo(path).Length;
+            _isImage = ImageExtensions.Contains(Path.GetExtension(path));
+            MenuImage.IsEnabled = _isImage;
+
+            if (_isImage && TryLoadImage())
+            {
+                _bytes = [];
+                SetMode(Mode.Image);
+                return;
+            }
+
+            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                int count = (int)Math.Min(_length, MaxTextBytes);
+                _bytes = new byte[count];
+                fs.ReadAtLeast(_bytes, count, throwOnEndOfStream: false);
+            }
+            _truncated = _length > MaxTextBytes;
+            SetMode(LooksBinary(_bytes) ? Mode.Hex : Mode.Text);
+        }
+        catch (Exception ex)
+        {
+            TextView.Text = $"Cannot open file:\n{ex.Message}";
+            SetMode(Mode.Text, decode: false);
+        }
+    }
+
+    private bool TryLoadImage()
+    {
+        try
+        {
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+            bmp.UriSource = new Uri(_path);
+            bmp.EndInit();
+            bmp.Freeze();
+            ImageView.Source = bmp;
+            _imageInfo = $"{bmp.PixelWidth} x {bmp.PixelHeight} px";
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool LooksBinary(byte[] bytes)
+    {
+        if (bytes.Length >= 2 && ((bytes[0] == 0xFF && bytes[1] == 0xFE) || (bytes[0] == 0xFE && bytes[1] == 0xFF)))
+            return false; // UTF-16 text
+        int n = Math.Min(bytes.Length, 8192);
+        for (int i = 0; i < n; i++)
+            if (bytes[i] == 0) return true;
+        return false;
+    }
+
+    private void SetMode(Mode mode, bool decode = true)
+    {
+        if (mode == Mode.Image && ImageView.Source == null) return;
+        _mode = mode;
+        TextView.Visibility = mode == Mode.Text ? Visibility.Visible : Visibility.Collapsed;
+        HexPanel.Visibility = mode == Mode.Hex ? Visibility.Visible : Visibility.Collapsed;
+        ImagePanel.Visibility = mode == Mode.Image ? Visibility.Visible : Visibility.Collapsed;
+        MenuText.IsChecked = mode == Mode.Text;
+        MenuHex.IsChecked = mode == Mode.Hex;
+        MenuImage.IsChecked = mode == Mode.Image;
+
+        if (mode == Mode.Text && decode)
+        {
+            if (_bytes.Length == 0 && _length > 0) ReloadBytes();
+            DecodeText();
+            TextView.Focus();
+        }
+        else if (mode == Mode.Hex)
+        {
+            if (!_hexOpen)
+            {
+                try { HexViewer.Open(_path); _hexOpen = true; }
+                catch (Exception ex) { StatusText.Text = ex.Message; }
+            }
+            HexViewer.Focus();
+        }
+        UpdateStatus();
+    }
+
+    private void ReloadBytes()
+    {
+        try
+        {
+            using var fs = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            int count = (int)Math.Min(_length, MaxTextBytes);
+            _bytes = new byte[count];
+            fs.ReadAtLeast(_bytes, count, throwOnEndOfStream: false);
+            _truncated = _length > MaxTextBytes;
+        }
+        catch { _bytes = []; }
+    }
+
+    // ------------------------------------------------------------------ encoding
+
+    private void DecodeText()
+    {
+        var (enc, skip) = _encodingKey switch
+        {
+            "utf8" => (Encoding.UTF8, HasPrefix(_bytes, 0xEF, 0xBB, 0xBF) ? 3 : 0),
+            "ansi" => (Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.ANSICodePage), 0),
+            "oem" => (Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage), 0),
+            "utf16" => (Encoding.Unicode, HasPrefix(_bytes, 0xFF, 0xFE) ? 2 : 0),
+            _ => Detect(_bytes)
+        };
+        _encodingName = enc.EncodingName;
+        TextView.Text = enc.GetString(_bytes, skip, _bytes.Length - skip);
+        TextView.ScrollToHome();
+    }
+
+    private static (Encoding, int) Detect(byte[] b)
+    {
+        if (HasPrefix(b, 0xEF, 0xBB, 0xBF)) return (Encoding.UTF8, 3);
+        if (HasPrefix(b, 0xFF, 0xFE)) return (Encoding.Unicode, 2);
+        if (HasPrefix(b, 0xFE, 0xFF)) return (Encoding.BigEndianUnicode, 2);
+        try
+        {
+            // Strict UTF-8 check (ignore the last bytes - the buffer may cut a character in half).
+            new UTF8Encoding(false, true).GetCharCount(b, 0, Math.Max(0, b.Length - 4));
+            return (Encoding.UTF8, 0);
+        }
+        catch (DecoderFallbackException)
+        {
+            return (Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.ANSICodePage), 0);
+        }
+    }
+
+    private static bool HasPrefix(byte[] b, params byte[] prefix) =>
+        b.Length >= prefix.Length && b.AsSpan(0, prefix.Length).SequenceEqual(prefix);
+
+    private void Encoding_Click(object sender, RoutedEventArgs e)
+    {
+        _encodingKey = (string)((MenuItem)sender).Tag;
+        CheckEncodingMenu();
+        SetMode(Mode.Text);
+    }
+
+    private void CheckEncodingMenu()
+    {
+        foreach (var item in EncodingMenu.Items.OfType<MenuItem>())
+            item.IsChecked = (string)item.Tag == _encodingKey;
+    }
+
+    private void UpdateStatus()
+    {
+        var parts = new List<string> { Path.GetFileName(_path), $"{Fmt.Size(_length)} bytes", _mode.ToString() };
+        if (_mode == Mode.Text)
+        {
+            parts.Add(_encodingName);
+            if (_truncated) parts.Add($"showing first {Fmt.Human(MaxTextBytes)} - press 3 for hex view of the whole file");
+        }
+        if (_mode == Mode.Image) parts.Add(_imageInfo);
+        StatusText.Text = string.Join("     ", parts);
+    }
+
+    // ------------------------------------------------------------------ find
+
+    private void ShowFind()
+    {
+        FindBar.Visibility = Visibility.Visible;
+        FindBox.Focus();
+        FindBox.SelectAll();
+    }
+
+    private void FindNext()
+    {
+        if (string.IsNullOrEmpty(FindBox.Text)) { ShowFind(); return; }
+        if (_mode != Mode.Text) SetMode(Mode.Text);
+
+        var term = FindBox.Text;
+        var cmp = FindCase.IsChecked == true ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        var text = TextView.Text;
+        int start = Math.Min(text.Length, TextView.SelectionStart + TextView.SelectionLength);
+        int idx = text.IndexOf(term, start, cmp);
+        bool wrapped = false;
+        if (idx < 0 && start > 0)
+        {
+            idx = text.IndexOf(term, 0, cmp);
+            wrapped = idx >= 0;
+        }
+        if (idx < 0)
+        {
+            StatusText.Text = $"\"{term}\" not found";
+            return;
+        }
+        TextView.Select(idx, term.Length);
+        int line = TextView.GetLineIndexFromCharacterIndex(idx);
+        if (line >= 0) TextView.ScrollToLine(line);
+        UpdateStatus();
+        if (wrapped) StatusText.Text += "     (search wrapped to top)";
+    }
+
+    private void FindBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) { FindNext(); e.Handled = true; }
+    }
+
+    // ------------------------------------------------------------------ next / previous file
+
+    private void Step(int delta)
+    {
+        var dir = Path.GetDirectoryName(_path);
+        if (dir == null) return;
+        try
+        {
+            var files = Directory.GetFiles(dir);
+            Array.Sort(files, (a, b) => Native.StrCmpLogicalW(Path.GetFileName(a), Path.GetFileName(b)));
+            int i = Array.FindIndex(files, f => string.Equals(f, _path, StringComparison.OrdinalIgnoreCase));
+            int next = i + delta;
+            if (i >= 0 && next >= 0 && next < files.Length) LoadFile(files[next]);
+        }
+        catch (Exception ex) { StatusText.Text = ex.Message; }
+    }
+
+    // ------------------------------------------------------------------ input
+
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        var mods = Keyboard.Modifiers;
+        if (FindBox.IsKeyboardFocusWithin)
+        {
+            if (e.Key == Key.Escape) { FindBar.Visibility = Visibility.Collapsed; FocusContent(); e.Handled = true; }
+            else if (e.Key == Key.F3) { FindNext(); e.Handled = true; }
+            return;
+        }
+
+        bool handled = true;
+        switch (e.Key)
+        {
+            case Key.Escape: Close(); break;
+            case Key.F3: FindNext(); break;
+            case Key.F when mods == ModifierKeys.Control: ShowFind(); break;
+            case Key.D1 or Key.NumPad1 when mods == ModifierKeys.None: SetMode(Mode.Text); break;
+            case Key.D3 or Key.NumPad3 when mods == ModifierKeys.None: SetMode(Mode.Hex); break;
+            case Key.D4 or Key.NumPad4 when mods == ModifierKeys.None: SetMode(Mode.Image); break;
+            case Key.W when mods == ModifierKeys.None: ToggleWrap(); break;
+            case Key.N when mods == ModifierKeys.None: Step(1); break;
+            case Key.P when mods == ModifierKeys.None: Step(-1); break;
+            case Key.OemPlus or Key.Add when mods == ModifierKeys.Control: ChangeFont(1); break;
+            case Key.OemMinus or Key.Subtract when mods == ModifierKeys.Control: ChangeFont(-1); break;
+            default: handled = false; break;
+        }
+        e.Handled = handled;
+    }
+
+    private void FocusContent()
+    {
+        if (_mode == Mode.Hex) HexViewer.Focus();
+        else TextView.Focus();
+    }
+
+    private void ToggleWrap()
+    {
+        bool wrap = TextView.TextWrapping != TextWrapping.Wrap;
+        TextView.TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        TextView.HorizontalScrollBarVisibility = wrap ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+        MenuWrap.IsChecked = wrap;
+    }
+
+    private void ChangeFont(int delta)
+    {
+        TextView.FontSize = Math.Clamp(TextView.FontSize + delta, 7, 40);
+        HexViewer.FontSize = TextView.FontSize;
+        HexViewer.Redraw();
+    }
+
+    private void ModeText_Click(object sender, RoutedEventArgs e) => SetMode(Mode.Text);
+    private void ModeHex_Click(object sender, RoutedEventArgs e) => SetMode(Mode.Hex);
+    private void ModeImage_Click(object sender, RoutedEventArgs e) => SetMode(Mode.Image);
+    private void Wrap_Click(object sender, RoutedEventArgs e) { ToggleWrap(); MenuWrap.IsChecked = TextView.TextWrapping == TextWrapping.Wrap; }
+    private void FontUp_Click(object sender, RoutedEventArgs e) => ChangeFont(1);
+    private void FontDown_Click(object sender, RoutedEventArgs e) => ChangeFont(-1);
+    private void Find_Click(object sender, RoutedEventArgs e) => ShowFind();
+    private void FindNext_Click(object sender, RoutedEventArgs e) => FindNext();
+    private void CloseFind_Click(object sender, RoutedEventArgs e) { FindBar.Visibility = Visibility.Collapsed; FocusContent(); }
+    private void Next_Click(object sender, RoutedEventArgs e) => Step(1);
+    private void Prev_Click(object sender, RoutedEventArgs e) => Step(-1);
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+    private void Window_Closed(object? sender, EventArgs e) => HexViewer.Close();
+}

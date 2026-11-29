@@ -1,0 +1,280 @@
+using System.Diagnostics;
+using Microsoft.VisualBasic.FileIO;
+
+namespace KreatonCommander.Services;
+
+public enum ConflictChoice { Overwrite, OverwriteAll, Skip, SkipAll, Cancel }
+
+public readonly record struct OpProgress(string CurrentItem, double Fraction);
+
+/// <summary>
+/// Copy / move / delete engine. Runs on a background thread; conflicts are resolved through
+/// a callback (which the UI marshals to a dialog). Per-item errors are collected, not thrown.
+/// </summary>
+public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, string, ConflictChoice> askConflict)
+{
+    private const long StreamCopyThreshold = 16L * 1024 * 1024; // bigger files get byte-level progress
+
+    private ConflictChoice? _conflictForAll;
+    private long _totalBytes;
+    private long _doneBytes;
+    private readonly Stopwatch _reportClock = Stopwatch.StartNew();
+    private string _currentItem = "";
+
+    public List<string> Errors { get; } = [];
+
+    private static readonly EnumerationOptions AllEntries = new()
+    {
+        RecurseSubdirectories = true,
+        IgnoreInaccessible = true,
+        AttributesToSkip = 0
+    };
+
+    public static long MeasureDirectory(string path)
+    {
+        try { return new DirectoryInfo(path).EnumerateFiles("*", AllEntries).Sum(f => f.Length); }
+        catch { return 0; }
+    }
+
+    private static long Measure(string path) =>
+        Directory.Exists(path) ? MeasureDirectory(path) : new FileInfo(path).Length;
+
+    private static bool SameVolume(string a, string b) =>
+        string.Equals(Path.GetPathRoot(a), Path.GetPathRoot(b), StringComparison.OrdinalIgnoreCase);
+
+    private void Report(string item, bool force = false)
+    {
+        _currentItem = item;
+        if (!force && _reportClock.ElapsedMilliseconds < 50) return;
+        _reportClock.Restart();
+        progress.Report(new OpProgress(_currentItem, _totalBytes > 0 ? (double)_doneBytes / _totalBytes : 0));
+    }
+
+    // ------------------------------------------------------------------ copy / move
+
+    /// <summary>
+    /// target: an existing folder (items go inside it), or - for a single source - a new full path (copy as/rename).
+    /// For several sources a non-existing target is created as a folder.
+    /// </summary>
+    public void CopyOrMove(IReadOnlyList<string> sources, string target, bool move, CancellationToken ct)
+    {
+        bool targetIsDir = Directory.Exists(target) || target.EndsWith(Path.DirectorySeparatorChar) || sources.Count > 1;
+        target = Path.TrimEndingDirectorySeparator(target);
+
+        var pairs = new List<(string Src, string Dst)>();
+        foreach (var src in sources)
+        {
+            var dst = targetIsDir ? Path.Combine(target, Path.GetFileName(Path.TrimEndingDirectorySeparator(src))) : target;
+            if (string.Equals(src, dst, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!move) Errors.Add($"{src}: cannot copy a file onto itself");
+                continue;
+            }
+            if (Directory.Exists(src) && dst.StartsWith(src + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                Errors.Add($"{src}: cannot copy a folder into itself");
+                continue;
+            }
+            pairs.Add((src, dst));
+        }
+        if (targetIsDir) Directory.CreateDirectory(target);
+
+        // Fast path: a move within one volume is just a rename.
+        if (move)
+        {
+            var remaining = new List<(string, string)>();
+            foreach (var (src, dst) in pairs)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (SameVolume(src, dst) && !File.Exists(dst) && !Directory.Exists(dst))
+                {
+                    try
+                    {
+                        Report(src, true);
+                        if (Directory.Exists(src)) Directory.Move(src, dst);
+                        else File.Move(src, dst);
+                        continue;
+                    }
+                    catch (IOException) { /* fall back to copy+delete */ }
+                    catch (UnauthorizedAccessException ex) { Errors.Add($"{src}: {ex.Message}"); continue; }
+                }
+                remaining.Add((src, dst));
+            }
+            pairs = remaining;
+        }
+
+        Report("Calculating size...", true);
+        _totalBytes = pairs.Sum(p => { ct.ThrowIfCancellationRequested(); return SafeMeasure(p.Src); });
+
+        foreach (var (src, dst) in pairs)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (Directory.Exists(src)) CopyDirectory(src, dst, move, ct);
+            else CopyFile(src, dst, move, ct);
+        }
+        Report("Done", true);
+    }
+
+    private long SafeMeasure(string path)
+    {
+        try { return Measure(path); }
+        catch { return 0; }
+    }
+
+    private void CopyDirectory(string src, string dst, bool move, CancellationToken ct)
+    {
+        try
+        {
+            Directory.CreateDirectory(dst);
+            foreach (var file in Directory.EnumerateFiles(src))
+            {
+                ct.ThrowIfCancellationRequested();
+                CopyFile(file, Path.Combine(dst, Path.GetFileName(file)), move, ct);
+            }
+            foreach (var dir in Directory.EnumerateDirectories(src))
+            {
+                ct.ThrowIfCancellationRequested();
+                if ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0)
+                {
+                    Errors.Add($"{dir}: skipped (junction / symbolic link)");
+                    continue;
+                }
+                CopyDirectory(dir, Path.Combine(dst, Path.GetFileName(dir)), move, ct);
+            }
+            if (move)
+            {
+                try { Directory.Delete(src); } catch { /* not empty because something was skipped */ }
+            }
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex) { Errors.Add($"{src}: {ex.Message}"); }
+    }
+
+    private void CopyFile(string src, string dst, bool move, CancellationToken ct)
+    {
+        long length = 0;
+        try
+        {
+            length = new FileInfo(src).Length;
+            Report(src);
+
+            if (File.Exists(dst))
+            {
+                var choice = _conflictForAll ?? askConflict(src, dst);
+                if (choice is ConflictChoice.OverwriteAll or ConflictChoice.SkipAll) _conflictForAll = choice;
+                if (choice == ConflictChoice.Cancel) throw new OperationCanceledException();
+                if (choice is ConflictChoice.Skip or ConflictChoice.SkipAll)
+                {
+                    _doneBytes += length;
+                    return;
+                }
+                ClearReadOnly(dst);
+            }
+
+            if (move && SameVolume(src, dst))
+            {
+                File.Move(src, dst, overwrite: true);
+                _doneBytes += length;
+                return;
+            }
+
+            if (length < StreamCopyThreshold)
+            {
+                File.Copy(src, dst, overwrite: true);
+                _doneBytes += length;
+            }
+            else
+            {
+                StreamCopy(src, dst, ct);
+            }
+
+            if (move)
+            {
+                ClearReadOnly(src);
+                File.Delete(src);
+            }
+            Report(src);
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex)
+        {
+            _doneBytes += length;
+            Errors.Add($"{src}: {ex.Message}");
+        }
+    }
+
+    private void StreamCopy(string src, string dst, CancellationToken ct)
+    {
+        var buffer = new byte[1024 * 1024];
+        try
+        {
+            using (var input = new FileStream(src, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1, FileOptions.SequentialScan))
+            using (var output = new FileStream(dst, FileMode.Create, FileAccess.Write, FileShare.None, 1))
+            {
+                output.SetLength(input.Length);
+                int n;
+                while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    output.Write(buffer, 0, n);
+                    _doneBytes += n;
+                    Report(src);
+                }
+            }
+            var fi = new FileInfo(src);
+            File.SetCreationTimeUtc(dst, fi.CreationTimeUtc);
+            File.SetLastWriteTimeUtc(dst, fi.LastWriteTimeUtc);
+            File.SetAttributes(dst, fi.Attributes);
+        }
+        catch (OperationCanceledException)
+        {
+            try { File.Delete(dst); } catch { }
+            throw;
+        }
+    }
+
+    private static void ClearReadOnly(string path)
+    {
+        var attr = File.GetAttributes(path);
+        if ((attr & FileAttributes.ReadOnly) != 0)
+            File.SetAttributes(path, attr & ~FileAttributes.ReadOnly);
+    }
+
+    // ------------------------------------------------------------------ delete
+
+    public void Delete(IReadOnlyList<string> paths, bool toRecycleBin, CancellationToken ct)
+    {
+        _totalBytes = paths.Count;
+        foreach (var path in paths)
+        {
+            ct.ThrowIfCancellationRequested();
+            Report(path, true);
+            try
+            {
+                bool isDir = Directory.Exists(path);
+                if (toRecycleBin)
+                {
+                    if (isDir) FileSystem.DeleteDirectory(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+                    else FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+                }
+                else if (isDir)
+                {
+                    foreach (var f in new DirectoryInfo(path).EnumerateFiles("*", AllEntries))
+                        if (f.IsReadOnly) f.IsReadOnly = false;
+                    Directory.Delete(path, recursive: true);
+                }
+                else
+                {
+                    ClearReadOnly(path);
+                    File.Delete(path);
+                }
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                Errors.Add($"{path}: {ex.Message}");
+            }
+            _doneBytes++;
+        }
+        Report("Done", true);
+    }
+}
