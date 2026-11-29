@@ -22,7 +22,7 @@ $ReleasesDir = ".\Releases"
 $props = ([xml](Get-Content -Path "..\Directory.Build.props" -Raw)).Project.PropertyGroup
 $majorMinor = $props.MajorMinor
 $label = "$($props.PreReleaseLabel)".Trim()
-$pre = if ($label) { @("--pre") } else { @() }
+$pre = @(if ($label) { "--pre" })  # @() keeps it an array; a bare if would unroll it to a string
 
 if (-not $LocalOnly) {
     # Fetch the latest published release so the version continues from it and vpk can build a delta
