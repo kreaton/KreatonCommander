@@ -1,0 +1,39 @@
+<Window x:Class="KreatonCommander.Dialogs.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="About Kreaton Commander"
+        Icon="/Assets/KreatonCommander.ico" FontSize="13"
+        SizeToContent="WidthAndHeight" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <StackPanel Margin="28,24,28,20" MinWidth="340">
+        <StackPanel Orientation="Horizontal">
+            <Image x:Name="AppIcon" Width="64" Height="64" VerticalAlignment="Top"
+                   RenderOptions.BitmapScalingMode="HighQuality" />
+            <StackPanel Margin="18,2,0,0" VerticalAlignment="Center">
+                <TextBlock Text="Kreaton Commander" FontSize="22" FontWeight="SemiBold" />
+                <TextBlock x:Name="VersionText" Margin="0,2,0,0" Foreground="#666"
+                           ToolTip="Version · build time · commit" />
+            </StackPanel>
+        </StackPanel>
+
+        <TextBlock Margin="0,18,0,0" TextWrapping="Wrap" MaxWidth="380" HorizontalAlignment="Left"
+                   Text="A two-panel file manager in the Norton and Total Commander tradition: copy and move between panels, view files, search names and contents, and browse zip files." />
+
+        <Border x:Name="PreReleaseNote" Margin="0,14,0,0" Padding="10,6" Background="#FFF4D6"
+                BorderBrush="#E8B930" BorderThickness="1" CornerRadius="4" MaxWidth="380" HorizontalAlignment="Left">
+            <TextBlock TextWrapping="Wrap"
+                       Text="This is an early pre-release (alfa). Expect rough edges, and keep backups of files you care about." />
+        </Border>
+
+        <TextBlock x:Name="CreditText" Margin="0,14,0,0" FontWeight="SemiBold" />
+        <TextBlock Margin="0,2,0,0" Foreground="#666" Text="Built with .NET, WPF and Velopack." />
+        <TextBlock Margin="0,2,0,0">
+            <Hyperlink x:Name="RepoLink" RequestNavigate="RepoLink_RequestNavigate">
+                <Run x:Name="RepoLinkText" />
+            </Hyperlink>
+        </TextBlock>
+
+        <Button Content="OK" IsDefault="True" IsCancel="True" MinWidth="96" Padding="0,3" Margin="0,20,0,0"
+                HorizontalAlignment="Right" />
+    </StackPanel>
+</Window>

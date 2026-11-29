@@ -54,6 +54,9 @@
             </MenuItem>
             <MenuItem Header="_Help">
                 <MenuItem Header="_Keyboard shortcuts" InputGestureText="F1" Tag="Help" Click="Cmd_Click"/>
+                <Separator/>
+                <MenuItem Header="Check for _updates" Tag="Update" Click="Cmd_Click"/>
+                <MenuItem Header="_About Kreaton Commander" Tag="About" Click="Cmd_Click"/>
             </MenuItem>
         </Menu>
 
@@ -76,6 +79,8 @@
         </UniformGrid>
 
         <DockPanel DockPanel.Dock="Bottom" Margin="4,2">
+            <TextBlock x:Name="VersionStatus" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,2,0"
+                       Foreground="#888" Cursor="Hand" MouseLeftButtonUp="VersionStatus_Click"/>
             <TextBlock x:Name="CmdPathText" VerticalAlignment="Center" Margin="0,0,4,0" Foreground="#444"/>
             <TextBox x:Name="CmdBox" Padding="2" KeyDown="CmdBox_KeyDown"
                      ToolTip="Command line: runs in the active folder with the shell from Settings (PowerShell by default). 'cd path' changes folder. Ctrl+Enter in a panel inserts the file name."/>

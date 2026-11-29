@@ -14,6 +14,8 @@ using KreatonCommander.Models;
 using KreatonCommander.Search;
 using KreatonCommander.Services;
 using KreatonCommander.Viewer;
+using Velopack;
+using Velopack.Sources;
 
 namespace KreatonCommander;
 
@@ -27,6 +29,10 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _driveTimer;
     private FilePanel _active;
     private SearchWindow? _search;
+
+    // Pre-release builds (0.0.1-alfa) follow GitHub pre-releases; stable builds only stable releases.
+    private readonly UpdateManager _updateManager =
+        new(new GithubSource(BuildInfo.RepoUrl, accessToken: null, prerelease: BuildInfo.IsPreRelease));
 
     public MainWindow()
     {
@@ -56,6 +62,8 @@ public partial class MainWindow : Window
             await RightPanel.ReloadDrivesAsync();
         };
 
+        VersionStatus.Text = "v" + BuildInfo.Version;
+        VersionStatus.ToolTip = BuildInfo.Display;
         ShowHiddenMenu.IsChecked = _settings.ShowHidden;
         foreach (var p in new[] { LeftPanel, RightPanel })
         {
@@ -214,6 +222,8 @@ public partial class MainWindow : Window
             case "Terminal": Start(_settings.CommandShell, "", _active.RealFolder); break;
             case "Settings": await EditSettingsAsync(); break;
             case "Help": ShowHelp(); break;
+            case "About": new AboutWindow { Owner = this }.ShowDialog(); break;
+            case "Update": await CheckForUpdatesAsync(); break;
             case "Exit": Close(); break;
         }
     }
@@ -568,6 +578,39 @@ public partial class MainWindow : Window
             });
         }
         catch (Exception ex) { Warn($"{file}: {ex.Message}"); }
+    }
+
+    private void VersionStatus_Click(object sender, MouseButtonEventArgs e) => Execute("About");
+
+    private async Task CheckForUpdatesAsync()
+    {
+        if (!_updateManager.IsInstalled)
+        {
+            MessageBox.Show(this, "Updates are only available in the installed app.", "Update Check",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        try
+        {
+            var newVersion = await _updateManager.CheckForUpdatesAsync();
+            if (newVersion == null)
+            {
+                MessageBox.Show(this, "No updates available.", "Update Check", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            var confirm = MessageBox.Show(this,
+                $"A new version ({newVersion.TargetFullRelease.Version}) is available. Do you want to download and install it now?",
+                "Update Available", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes) return;
+
+            await _updateManager.DownloadUpdatesAsync(newVersion);
+            Window_Closing(this, new CancelEventArgs()); // save tabs and window position first
+            _updateManager.ApplyUpdatesAndRestart(newVersion);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"Update failed: {ex.Message}", "Update Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void Warn(string message) =>
