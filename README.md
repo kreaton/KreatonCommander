@@ -14,7 +14,7 @@
 
 **A two-panel file manager for Windows, in the Norton and Total Commander tradition.**
 
-Kreaton Commander shows two folders side by side, so copying and moving is one key away. It views files, compares and synchronizes folders, searches names and file contents, opens zip files like folders, and uses the real Windows icons and right-click menu.
+Kreaton Commander shows two folders side by side, so copying and moving is one key away. It views files, compares and synchronizes folders, searches names and file contents, opens zip files like folders and packs new ones, and uses the real Windows icons and right-click menu.
 
 > [!WARNING]
 > **This is an early pre-release (alfa).** Expect missing features and rough edges, and keep backups of files you care about. Copy, move, delete and synchronize work on real files. Deleting uses the Recycle Bin unless you hold Shift.
@@ -91,7 +91,8 @@ Press **F1** in the app for the full list, including the viewer's keys. It opens
 
 ## Good to know
 
-- Letters typed in a panel jump to the next matching file below the cursor, going round to the top. Press the same letter again to step through all files that start with it, or type a few letters quickly to narrow it down. With **Ctrl+F**, `*` and `?` work too, and copy, delete and marking work on the rows shown; Esc or opening another folder brings the rest back.
+- Letters typed in a panel jump to the next matching file below the cursor, going round to the top. Press the same letter again to step through all files that start with it, or type a few letters quickly to narrow it down.
+- In the **Ctrl+F** filter, `*` and `?` work too, and copy, delete and marking work on the rows shown; Esc or opening another folder brings the rest back.
 - Space on a folder calculates its size.
 - Panels refresh by themselves when files change on disk.
 - In the Markdown view, links to other files open in the viewer and web links open in your browser. Scripts in a Markdown file never run.

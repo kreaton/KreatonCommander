@@ -27,7 +27,7 @@ public static partial class Shortcuts
             S("Backspace / Ctrl+PgUp", "Parent folder"),
             S("Ctrl+PgDn", "Open folder under the cursor"),
             S("Shift+Enter", "Open with Windows (e.g. a zip in its own app)"),
-            S("A–Z", "Jump to a file by typing its name"),
+            S("A–Z", "Jump to the next file starting with the letter (again: the one after)"),
             S("Ctrl+F", "Filter: show only names containing the text (Esc clears)"),
             S("Alt+F1 / Alt+F2", "Drive list, left / right panel (right-click a drive: properties)"),
             S("Right-click / Menu key", "Windows right-click menu"),
@@ -78,7 +78,7 @@ public static partial class Shortcuts
         [
             S("Ctrl+D", "Most used folders"),
             S("Ctrl+O", "Choose a folder to open in this panel"),
-            S("Alt+F7", "Search names and text in files"),
+            S("Alt+F7", "Search names and text in files (Advanced: date, age and size)"),
             S("Ctrl+R", "Refresh"),
             S("Ctrl+H", "Show hidden and system files"),
             S("Ctrl+U", "Swap panels"),
