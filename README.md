@@ -12,6 +12,8 @@
 
 ![Kreaton Commander with two folders side by side, two files marked in the active left panel](images/screenshot.png)
 
+📖 **[Read the illustrated Guide to Kreaton Commander](booklet/Guide%20to%20Kreaton%20Commander.pdf)** (PDF booklet, from the first start to advanced use)
+
 **A two-panel file manager for Windows, in the Norton and Total Commander tradition.**
 
 Kreaton Commander shows two folders side by side, so copying and moving is one key away. It views files, compares and synchronizes folders, searches names and file contents, opens zip files like folders and packs new ones, and uses the real Windows icons and right-click menu.
