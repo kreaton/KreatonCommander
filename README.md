@@ -10,14 +10,14 @@
 
 ⭐ If Kreaton Commander earns a place on your machine, [star it on GitHub](https://github.com/kreaton/KreatonCommander) — it's free, made by one developer, and stars are how other people find it.
 
-<img src="KreatonCommander/Assets/KreatonCommander-256.png" alt="Kreaton Commander icon" width="128" />
+![Kreaton Commander with two folders side by side, two files marked in the active left panel](images/screenshot.png)
 
-**A two-panel file manager in the Norton and Total Commander tradition.**
+**A two-panel file manager for Windows, in the Norton and Total Commander tradition.**
 
-Kreaton Commander shows two folders side by side, so copying and moving is one key away. It views files, searches names and file contents, opens zip files like folders, and uses the real Windows icons and right-click menu.
+Kreaton Commander shows two folders side by side, so copying and moving is one key away. It views files, compares and synchronizes folders, searches names and file contents, opens zip files like folders, and uses the real Windows icons and right-click menu.
 
 > [!WARNING]
-> **This is an early pre-release (alfa).** It's a first rough cut: expect missing features and rough edges, and keep backups of files you care about. Copy, move and delete work on real files. Delete uses the Recycle Bin unless you hold Shift.
+> **This is an early pre-release (alfa).** Expect missing features and rough edges, and keep backups of files you care about. Copy, move, delete and synchronize work on real files. Deleting uses the Recycle Bin unless you hold Shift.
 
 ## Install
 
@@ -25,28 +25,38 @@ Open the **[releases page](https://github.com/kreaton/KreatonCommander/releases)
 
 The installer isn't code-signed, so Windows may warn you about it. To continue, choose **More info → Run anyway**.
 
-To get a newer version later, open **Help → Check for updates**. While the app is in alfa, it updates to newer pre-releases. To remove the app, use **Settings → Apps → Installed apps** in Windows.
+To get a newer version later, click the ⓘ button (or **Help → Check for updates**). While the app is in alfa, it updates to newer pre-releases. To remove the app, use **Settings → Apps → Installed apps** in Windows.
 
 ## What it does
 
-- **Two panels with tabs.** Ctrl+T opens a tab, Ctrl+W closes it, Ctrl+Tab switches. Tabs are remembered between runs.
-- **Copy, move, delete, rename, new folder**, with progress and overwrite prompts. Copying into the same folder makes `name - copy 01.ext`.
-- **Real Windows icons and the Windows right-click menu**, including *Send to*, *Open with* and *New*.
-- **Drag and drop.** Between panels it copies; hold Shift to move. A folder dragged in from Explorer opens in the panel; hold Ctrl to copy or Shift to move into it instead. You can also drag files out to Explorer and other apps.
-- **Zip files open like folders** (.zip, .jar, .nupkg, .vsix), read-only: view, copy out and drag out.
-- **F3 viewer** for text (with encoding detection), rendered Markdown (.md files open rendered; press 1 for the plain text, 2 to go back), hex (any file size) and images.
-- **Alt+F7 search** by name and/or text inside files, plain or regex.
-- **Synchronize panels** (Ctrl+Shift+S) makes the other panel's folder a copy of the active one. It first asks whether to include all subfolders or only the files in the folder itself (then subfolders on both sides are left alone). It copies new files, updates files that are older in the other panel and deletes files that are only there. Nothing changes until you have seen the counts and the full list and chosen **Sync**, and deleted files go to the Recycle Bin unless you untick it. Files that are newer in the other panel are left alone.
-- **Compare files** (Ctrl+Shift+C) compares the file selected in the left panel with the one in the right panel. *By line* shows the two side by side with changed, removed and added lines coloured, and F8 jumps to the next difference. *By content* compares the bytes and tells you whether the files are identical, or where they first differ.
-- When both panels show the same folder, both path bars turn red-ish and say *(Same directory)*.
-- Right-click the drive list for the drive's Windows properties.
-- The **Network** menu connects (maps) and disconnects network drives and shares the active folder. Network drives are in the drive list with their share (`\\server\share`); a mapped drive that is not reachable shows as *disconnected*, and choosing it reconnects it.
-- **Ctrl+D** lists the 16 folders you use most, with keys 1–9, 0 and A–F. Pin a folder to keep it in place, or drag it to a new position, which pins it there. Click the pin again to unpin it.
-- **Command line** at the bottom runs in PowerShell by default; the note to its right shows which program runs it (click it to change). Its dropdown, or Up/Down, has the last 10 commands. The shell, its arguments and the F4 editor are set in **Commands → Settings**.
-- **Start with Windows**: tick it in **Commands → Settings** to open Kreaton Commander when you sign in. Uninstalling removes it again.
-- **USB drives** show up in the drive list as soon as they're plugged in.
+### Files and folders
 
-## Shortcuts
+- **Two panels with tabs:** Ctrl+T opens a tab, Ctrl+W closes it and Ctrl+Tab switches. Tabs are remembered between runs. The active panel's path bar is blue. When both panels show the same folder, both path bars turn red and say *(Same directory)*.
+- **Copy, move, delete, rename and new folder,** with progress and overwrite prompts. Copying into the same folder makes `name - copy 01.ext`.
+- **Real Windows icons and the Windows right-click menu,** including *Send to*, *Open with* and *New*.
+- **Drag and drop:** between panels it copies; hold Shift to move. A folder dragged in from Explorer opens in the panel; hold Ctrl to copy or Shift to move into it instead. You can also drag files out to Explorer and other apps.
+- **Zip files open like folders** (.zip, .jar, .nupkg, .vsix), read-only: view, copy out and drag out.
+- **Filter:** Ctrl+F shows only the files and folders whose name contains what you type.
+- **Most used folders:** Ctrl+D lists the 16 folders you use most, with keys 1–9, 0 and A–F. Pin a folder to keep it in place, or drag it to a new position, which pins it there. Click the pin again to unpin it.
+
+### Viewing, comparing and synchronizing
+
+- **F3 viewer** for text (with encoding detection), hex (any file size) and images. Markdown files (.md) open rendered, with tables, images and links; press 1 for the plain text and 2 to go back.
+- **Compare files** (Ctrl+Shift+C) compares the file selected in the left panel with the one in the right panel. *By line* shows the two side by side with changed, removed and added lines coloured, and F8 jumps to the next difference. *By content* compares the bytes and tells you whether the files are identical, or where they first differ.
+- **Synchronize panels** (Ctrl+Shift+S) makes the other panel's folder a copy of the active one. It first asks whether to include all subfolders or only the files in the folder itself. It copies new files, updates files that are older in the other panel and deletes files that are only there; files that are newer in the other panel are left alone. Nothing changes until you have seen the counts and the full list and chosen **Sync**, and deleted files go to the Recycle Bin unless you untick it.
+- **Search** (Alt+F7) by name and/or text inside files, plain or regex.
+
+### Drives and network
+
+- **Drive list** with your disks, USB drives (as soon as they're plugged in) and network drives, which show their share (`\\server\share`). A mapped drive that can't be reached shows as *disconnected*, and choosing it reconnects it. Right-click a drive for its Windows properties.
+- **Network menu:** connect (map) and disconnect network drives, and share the active folder on the network.
+
+### Command line and settings
+
+- **Command line** at the bottom, run by PowerShell by default. The note to its right shows which program runs it; click it to change it. Its dropdown, or Up/Down, has the last 10 commands, and `cd path` changes the panel's folder.
+- **Settings** (Commands → Settings): the command-line program and its arguments, the F4 editor, hidden files, and **Start with Windows**, which opens Kreaton Commander when you sign in. Uninstalling removes it again.
+
+## Keyboard shortcuts
 
 | Action | Shortcut |
 | --- | --- |
@@ -58,6 +68,7 @@ To get a newer version later, open **Help → Check for updates**. While the app
 | Rename | F2 or Shift+F6 |
 | New folder | F7 |
 | Delete (Recycle Bin) / delete permanently | F8 or Del / Shift+Del |
+| Compare the left and right file | Ctrl+Shift+C |
 | Mark / mark all / unmark all | Insert or Space / Ctrl+A / Ctrl+Shift+A |
 | Mark or unmark by pattern / invert | Num + / Num − / Num * |
 | New tab / close tab / next tab | Ctrl+T / Ctrl+W / Ctrl+Tab |
@@ -68,45 +79,57 @@ To get a newer version later, open **Help → Check for updates**. While the app
 | Drive list left / right | Alt+F1 / Alt+F2 |
 | Swap panels / other panel to this folder | Ctrl+U / Ctrl+. |
 | Synchronize the other panel with this one | Ctrl+Shift+S |
-| Compare the left and right file | Ctrl+Shift+C |
+| Open the folder in Explorer / terminal here | Ctrl+E / Ctrl+Shift+T |
+| Connect / disconnect a network drive | Ctrl+Shift+N / Ctrl+Shift+D |
+| Share this folder on the network | Ctrl+Shift+H |
 | Show hidden files / refresh | Ctrl+H / Ctrl+R |
 | Properties | Alt+Enter |
 
-Press **F1** in the app for the full list. It opens in its own window that can stay beside the app, and **Open in browser** turns it into a page you can keep in a tab, print or save as PDF. Everything is also in the menus.
+Press **F1** in the app for the full list, including the viewer's keys. It opens in its own window that can stay beside the app, and **Open in browser** turns it into a page you can keep in a tab, print or save as PDF. Everything is also in the menus.
 
 ## Good to know
 
-- Letters typed in a panel jump to the first matching file. **Ctrl+F** instead shows only the files and folders whose name contains what you type (`*` and `?` work too). Copy, delete and marking then work on the rows shown; Esc or opening another folder brings the rest back.
+- Letters typed in a panel jump to the first matching file. With **Ctrl+F**, `*` and `?` work too, and copy, delete and marking work on the rows shown; Esc or opening another folder brings the rest back.
 - Space on a folder calculates its size.
 - Panels refresh by themselves when files change on disk.
-- Your tabs, window position, settings and most used folders are kept in `%AppData%\KreatonCommander\settings.json`.
+- In the Markdown view, links to other files open in the viewer and web links open in your browser. Scripts in a Markdown file never run.
+- Your tabs, window position, settings, command history and most used folders are kept in `%AppData%\KreatonCommander\settings.json`.
 - The **ⓘ** button at the top right opens About, with **Check for updates** and the keyboard shortcuts. The version is also at the bottom right of the window; hover over it to see the build time and commit.
 
 ---
 
 ## For developers
 
-The app is built with WPF on .NET 10. The Windows icons and right-click menu come from the Windows shell through COM interop. Installs and updates use [Velopack](https://velopack.io).
-
-To run it from source, you need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0):
-
-```powershell
-dotnet run --project KreatonCommander
-```
+The app is built with WPF on .NET 10. The Windows icons and right-click menu come from the Windows shell through COM interop, Markdown is rendered with [Markdig](https://github.com/xoofx/markdig) and shown in WebView2, and installs and updates use [Velopack](https://velopack.io).
 
 | Folder | What's there |
 |---|---|
 | `MainWindow` | Menu, two panels, command line, F-key bar, all commands (`Execute(string)`), device-change hook, update check |
-| `Controls/FilePanel` | One panel: tabs, drive list, path box, file grid, marking, drag and drop, auto-refresh |
+| `Controls/FilePanel` | One panel: tabs, drive list, path bar, file grid, marking, filter, drag and drop, auto-refresh |
 | `Models/FileItem` | A row (file, folder, `..` or zip entry) |
 | `Services/FileOperations` | Copy, move, delete and extract engine (background thread, progress, overwrite prompts) |
+| `Services/FolderSync`, `FileCompare` | Synchronize panels (compare, then execute) and the line diff / byte compare |
 | `Services/Archive` | Zip browsing as virtual folders (`C:\x\pack.zip\docs`) |
 | `Services/ShellIcons`, `ShellContextMenu` | Windows shell icons and right-click menu (COM interop) |
+| `Services/Network`, `Startup` | Map, disconnect and share dialogs; start with Windows |
 | `Services/AppSettings` | `%AppData%\KreatonCommander\settings.json` |
-| `Viewer/` | F3 viewer |
+| `Viewer/` | F3 viewer: text, Markdown, hex and image |
 | `Search/` | Alt+F7 search |
-| `Dialogs/` | Input, progress, overwrite, settings and About dialogs |
+| `Dialogs/` | Sync, compare, settings, About and the smaller dialogs |
+| `Help/` | The F1 shortcuts window |
 | `tools/make-icon.cs` | Draws the app icon: `dotnet run tools/make-icon.cs -- KreatonCommander/Assets` |
+
+### Build and run
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). You can also open `KreatonCommander.slnx` in a Visual Studio version that supports .NET 10.
+
+```powershell
+dotnet build KreatonCommander.slnx
+```
+
+```powershell
+dotnet run --project KreatonCommander
+```
 
 ### Releases
 
