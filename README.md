@@ -54,7 +54,7 @@ The app checks for a newer version each time it starts, downloads it in the back
 ### Command line and settings
 
 - **Command line** at the bottom, run by PowerShell by default. The note to its right shows which program runs it; click it to change it. Its dropdown, or Up/Down, has the last 10 commands, and `cd path` changes the panel's folder.
-- **Settings** (Commands → Settings): the command-line program and its arguments, the F4 editor, hidden files, and **Start with Windows**, which opens Kreaton Commander when you sign in. Uninstalling removes it again.
+- **Settings** (Commands → Settings): the command-line program and its arguments, the F4 editor, hidden files, the file lists' font, size and line spacing (Segoe UI 9 pt by default, with a preview), and **Start with Windows**, which opens Kreaton Commander when you sign in. Uninstalling removes it again.
 
 ## Keyboard shortcuts
 

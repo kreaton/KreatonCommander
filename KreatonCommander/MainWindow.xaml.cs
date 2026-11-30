@@ -69,6 +69,7 @@ public partial class MainWindow : Window
         foreach (var p in new[] { LeftPanel, RightPanel })
         {
             p.ShowHidden = _settings.ShowHidden;
+            p.ApplyListFont(_settings.ListFontFamily, _settings.ListFontSize, _settings.ListLineSpacing);
             p.PanelActivated += (s, _) => SetActive((FilePanel)s!);
             p.PathChanged += (s, _) =>
             {
@@ -650,6 +651,8 @@ public partial class MainWindow : Window
     {
         bool hidden = _settings.ShowHidden;
         if (!SettingsDialog.Edit(this, _settings)) return;
+        foreach (var p in new[] { LeftPanel, RightPanel })
+            p.ApplyListFont(_settings.ListFontFamily, _settings.ListFontSize, _settings.ListLineSpacing);
         UpdateShellNote();
         if (hidden != _settings.ShowHidden) await SetShowHiddenAsync(_settings.ShowHidden);
         _active.FocusList();

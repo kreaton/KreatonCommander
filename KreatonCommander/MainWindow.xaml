@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="clr-namespace:KreatonCommander.Controls"
         Title="Kreaton Commander" Icon="/Assets/KreatonCommander.ico" Height="750" Width="1200" FontSize="13"
+        TextOptions.TextFormattingMode="Display"
         PreviewKeyDown="Window_PreviewKeyDown" Closing="Window_Closing">
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" Background="{x:Static SystemColors.MenuBarBrush}">
@@ -61,9 +62,9 @@
                           ToolTip="Make the other panel's folder a copy of this one: copy new files, update older ones, delete extra ones. Shows the changes first."/>
                 <Separator/>
                 <MenuItem Header="Open in _Explorer" InputGestureText="Ctrl+E" Tag="Explorer" Click="Cmd_Click"/>
-                <MenuItem Header="Terminal _here" InputGestureText="Ctrl+Shift+T" Tag="Terminal" Click="Cmd_Click"/>
+                <MenuItem Header="Ter_minal here" InputGestureText="Ctrl+Shift+T" Tag="Terminal" Click="Cmd_Click"/>
                 <Separator/>
-                <MenuItem Header="Se_ttings..." Tag="Settings" Click="Cmd_Click"/>
+                <MenuItem Header="Settin_gs..." Tag="Settings" Click="Cmd_Click"/>
             </MenuItem>
             <MenuItem Header="_Network">
                 <MenuItem Header="_Connect network drive..." InputGestureText="Ctrl+Shift+N" Tag="NetConnect" Click="Cmd_Click"

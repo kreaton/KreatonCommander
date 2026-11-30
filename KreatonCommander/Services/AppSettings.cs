@@ -28,6 +28,10 @@ public sealed class AppSettings
     public int RightActiveTab { get; set; }
 
     public bool ShowHidden { get; set; } = true;
+    /// <summary>File list font, size in points and extra pixels between rows.</summary>
+    public string ListFontFamily { get; set; } = ListFont.DefaultFamily;
+    public double ListFontSize { get; set; } = ListFont.DefaultPoints;
+    public double ListLineSpacing { get; set; } = ListFont.DefaultSpacing;
     /// <summary>The last commands typed in the command line, newest first.</summary>
     public List<string> CommandHistory { get; set; } = [];
     /// <summary>Last choice in Synchronize panels: subfolders too, or only this folder's files.</summary>

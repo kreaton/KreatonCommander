@@ -2,7 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Settings" Width="620" SizeToContent="Height" ResizeMode="NoResize"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontSize="13">
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontSize="13"
+        TextOptions.TextFormattingMode="Display">
     <StackPanel Margin="14">
         <GroupBox Header="Command line (bottom text box)" Padding="8">
             <Grid>
@@ -50,6 +51,37 @@
                 <TextBox x:Name="EditorBox" Grid.Column="1" Padding="2" Margin="0,2"/>
                 <CheckBox x:Name="HiddenCheck" Grid.Row="1" Grid.Column="1" Margin="0,6,0,0"
                           Content="Show hidden and system files"/>
+            </Grid>
+        </GroupBox>
+
+        <GroupBox Header="File lists" Padding="8" Margin="0,10,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition/>
+                    <RowDefinition/>
+                </Grid.RowDefinitions>
+                <TextBlock Text="Font:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,2">
+                    <ComboBox x:Name="FontBox" Width="210" IsEditable="True" IsTextSearchEnabled="True"
+                              SelectionChanged="ListFont_Changed" LostFocus="ListFont_Changed"/>
+                    <TextBlock Text="Size:" VerticalAlignment="Center" Margin="12,0,6,0"/>
+                    <ComboBox x:Name="SizeBox" Width="62" IsEditable="True" SelectionChanged="ListFont_Changed" LostFocus="ListFont_Changed"
+                              ToolTip="Points, as in Word and Total Commander"/>
+                    <TextBlock Text="Line spacing:" VerticalAlignment="Center" Margin="12,0,6,0"/>
+                    <ComboBox x:Name="SpacingBox" Width="62" IsEditable="True" SelectionChanged="ListFont_Changed" LostFocus="ListFont_Changed"
+                              ToolTip="Extra pixels between rows"/>
+                </StackPanel>
+                <Button Grid.Column="2" Content="Default" Padding="8,2" Margin="8,2,0,2" Click="ListFontDefault_Click"
+                        ToolTip="Segoe UI, 9 pt, 1 pixel spacing"/>
+                <!-- Preview: three rows the way the panels will show them -->
+                <Border Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,8,0,0" BorderBrush="#D5DAE6" BorderThickness="1">
+                    <StackPanel x:Name="Preview" Background="White"/>
+                </Border>
             </Grid>
         </GroupBox>
 

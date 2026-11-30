@@ -208,6 +208,15 @@ public partial class FilePanel : UserControl
         SameFolderNote.Margin = new Thickness(left, 0, 0, 0);
     }
 
+    /// <summary>Sets the file list's font, size (points) and extra spacing between rows.</summary>
+    public void ApplyListFont(string family, double points, double spacing)
+    {
+        var font = ListFont.Family(family);
+        FileGrid.FontFamily = font;
+        FileGrid.FontSize = ListFont.Pixels(points);
+        FileGrid.RowHeight = ListFont.RowHeight(font, points, spacing);
+    }
+
     /// <summary>Marked items, or the item under the cursor when nothing is marked.</summary>
     public IReadOnlyList<FileItem> GetSelectedOrCurrent()
     {
