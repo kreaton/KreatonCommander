@@ -1,0 +1,6 @@
+node_modules/
+out/
+# Raw PNG captures; the video uses the JPEGs in public/app.
+shots/
+# The ElevenLabs music tracks stay out of the repository; see README.md.
+*.mp3
