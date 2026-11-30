@@ -26,7 +26,7 @@ It ends with the open-source note, the title and the credits.
 
 The Short stays under 60 seconds, because YouTube blocks a Short of over a minute if the music gets a copyright claim. To give its scenes time to be read, it keeps only copying, the viewer, zip files, Search, Compare and Synchronize.
 
-`youtube-description.txt` and `youtube-short-description.txt` hold a title and a description for each video, ready to paste into YouTube. The chapter times in the long one match the scenes.
+`youtube-description.txt` and `youtube-short-description.txt` hold a title and a description for each video, ready to paste into YouTube. The chapter times in the long one match the scenes. `youtube-thumbnail.jpg` (1920×1080) is the thumbnail, cut to 16:9 from `StartImage.png`, a frame of the opening title.
 
 ## Setup
 
