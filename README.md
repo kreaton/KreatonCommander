@@ -36,6 +36,7 @@ The app checks for a newer version each time it starts, downloads it in the back
 - **Real Windows icons and the Windows right-click menu,** including *Send to*, *Open with* and *New*.
 - **Drag and drop:** between panels it copies; hold Shift to move. A folder dragged in from Explorer opens in the panel; hold Ctrl to copy or Shift to move into it instead. You can also drag files out to Explorer and other apps.
 - **Zip files open like folders** (.zip, .jar, .nupkg, .vsix), read-only: view, copy out and drag out.
+- **Pack** (Alt+F5) puts the marked files and folders into a new .zip, keeping the folders' structure, or a single file into a .gz. You choose the name, whether it goes in the other panel or this one, and the compression. It uses .NET's own compression, so nothing extra is installed.
 - **Filter:** Ctrl+F shows only the files and folders whose name contains what you type.
 - **Most used folders:** Ctrl+D lists the 16 folders you use most, with keys 1–9, 0 and A–F. Pin a folder to keep it in place, or drag it to a new position, which pins it there. Click the pin again to unpin it.
 
@@ -67,6 +68,7 @@ The app checks for a newer version each time it starts, downloads it in the back
 | Copy / move to the other panel | F5 / F6 |
 | Rename | F2 or Shift+F6 |
 | New folder | F7 |
+| Pack into a .zip / .gz | Alt+F5 |
 | Delete (Recycle Bin) / delete permanently | F8 or Del / Shift+Del |
 | Compare the left and right file | Ctrl+Shift+C |
 | Mark / mark all / unmark all | Insert or Space / Ctrl+A / Ctrl+Shift+A |
@@ -111,6 +113,7 @@ The app is built with WPF on .NET 10. The Windows icons and right-click menu com
 | `Services/FileOperations` | Copy, move, delete and extract engine (background thread, progress, overwrite prompts) |
 | `Services/FolderSync`, `FileCompare` | Synchronize panels (compare, then execute) and the line diff / byte compare |
 | `Services/Archive` | Zip browsing as virtual folders (`C:\x\pack.zip\docs`) |
+| `Services/Packer` | Pack into .zip / .gz (System.IO.Compression) |
 | `Services/ShellIcons`, `ShellContextMenu` | Windows shell icons and right-click menu (COM interop) |
 | `Services/Network`, `Startup` | Map, disconnect and share dialogs; start with Windows |
 | `Services/AppSettings` | `%AppData%\KreatonCommander\settings.json` |

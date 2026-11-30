@@ -159,6 +159,7 @@ public partial class MainWindow : Window
             (Key.F2, none) when !inText => "Rename",
             (Key.F7, none) => "NewFolder",
             (Key.F7, ModifierKeys.Alt) => "Search",
+            (Key.F5, ModifierKeys.Alt) => "Pack",
             (Key.F8, none) => "Delete",
             (Key.F8, ModifierKeys.Shift) => "DeletePermanent",
             (Key.Delete, none) when !inText => "Delete",
@@ -205,6 +206,7 @@ public partial class MainWindow : Window
             case "View": ViewCurrent(); break;
             case "Edit": EditCurrent(); break;
             case "Copy": await CopyMoveAsync(move: false); break;
+            case "Pack": await PackAsync(); break;
             case "Move": await CopyMoveAsync(move: true); break;
             case "Rename": await RenameAsync(); break;
             case "NewFolder": await NewFolderAsync(); break;
@@ -599,6 +601,67 @@ public partial class MainWindow : Window
             ? $"Mark only one file in the {side} panel (or none, to use the file under the cursor)."
             : $"Put the cursor on a file in the {side} panel. Folders can't be compared this way – try Synchronize panels.");
         return null;
+    }
+
+    /// <summary>Packs the marked items (or the one under the cursor) into a .zip, or one file into a .gz.</summary>
+    private async Task PackAsync()
+    {
+        if (_active.InArchive)
+        {
+            Warn("These files are inside a zip file. Copy them out first (F5), then pack them.");
+            return;
+        }
+        var picked = _active.GetSelectedOrCurrent().Where(i => !i.IsParent).ToList();
+        if (picked.Count == 0) return;
+        var items = picked.Select(i => i.FullPath).ToList();
+        bool singleFile = picked.Count == 1 && !picked[0].IsDirectory;
+
+        // notes.txt -> notes.zip, folder Photos -> Photos.zip, several items -> the folder's own name
+        var folderName = Path.GetFileName(Path.TrimEndingDirectorySeparator(_active.RealFolder));
+        var baseName = picked.Count == 1
+            ? (picked[0].IsDirectory ? picked[0].Name : Path.GetFileNameWithoutExtension(picked[0].Name))
+            : string.IsNullOrEmpty(folderName) ? "Archive" : folderName;
+
+        var dialog = new PackDialog(items, baseName, Other.InArchive ? null : Other.RealFolder, _active.RealFolder, singleFile) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        var target = dialog.ResultPath;
+        bool gzip = dialog.GZip;
+        var level = dialog.Level;
+
+        var run = new ProgressDialog(gzip ? "Packing into .gz" : "Packing into .zip") { Owner = this };
+        IsEnabled = false;
+        run.Show();
+        bool ok = false;
+        try
+        {
+            IProgress<OpProgress> report = new Progress<OpProgress>(run.Report);
+            await Task.Run(() =>
+            {
+                if (gzip) Packer.CreateGZip(items[0], target, level, report, run.Token);
+                else Packer.CreateZip(target, items, level, report, run.Token);
+            });
+            ok = true;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Warn($"Packing failed: {ex.Message}"); }
+        finally
+        {
+            run.Finish();
+            IsEnabled = true;
+            Activate();
+        }
+
+        if (ok)
+        {
+            _active.MarkAll(false);
+            // Show the new archive: put the cursor on it in the panel that has its folder
+            var folder = Path.GetDirectoryName(target)!;
+            var panel = string.Equals(folder, Other.RealFolder, StringComparison.OrdinalIgnoreCase) ? Other : _active;
+            await (panel == _active ? Other : _active).RefreshAsync(focus: false);
+            await panel.NavigateAsync(folder, Path.GetFileName(target), focus: panel == _active);
+            if (panel != _active) _active.FocusList();
+        }
+        else await RefreshBothAsync();
     }
 
     private async Task RefreshBothAsync()

@@ -62,6 +62,7 @@ public static partial class Shortcuts
             S("F2 / Shift+F6", "Rename"),
             S("Ctrl+Shift+C", "Compare the left and right file, by line or by content"),
             S("F7", "New folder"),
+            S("Alt+F5", "Pack into a .zip (or one file into a .gz)"),
             S("F8 / Del", "Delete to the Recycle Bin"),
             S("Shift+F8 / Shift+Del", "Delete permanently"),
             S("Ctrl+C / Ctrl+X / Ctrl+V", "Copy, cut, paste with the clipboard"),
