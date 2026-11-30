@@ -88,8 +88,13 @@ public static class Archive
             {
                 var dir = rest[..slash];
                 if (dir.Length == 0 || dir is "." or ".." || !seenDirs.Add(dir)) continue;
-                var dirEntry = entries.FirstOrDefault(x => string.Equals(x.Name, inner + dir + "/", StringComparison.OrdinalIgnoreCase));
-                items.Add(new FileItem(dir, virtualBase + "\\" + dir, true, -1, dirEntry?.Modified ?? DateTime.MinValue,
+                var prefix = inner + dir + "/";
+                var dirEntry = entries.FirstOrDefault(x => string.Equals(x.Name, prefix, StringComparison.OrdinalIgnoreCase));
+                // Many zip tools store no entry for a folder; then show its newest file's time
+                var modified = dirEntry?.Modified ?? entries
+                    .Where(x => x.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    .Select(x => x.Modified).DefaultIfEmpty(DateTime.MinValue).Max();
+                items.Add(new FileItem(dir, virtualBase + "\\" + dir, true, -1, modified,
                     FileAttributes.Directory) { ArchiveFile = archive, EntryName = inner + dir + "/" });
             }
             else
