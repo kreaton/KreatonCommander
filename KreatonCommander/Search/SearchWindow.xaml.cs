@@ -27,6 +27,29 @@ public sealed class SearchResult
     public string SizeText => IsDirectory ? "<DIR>" : Fmt.Size(Size);
 }
 
+/// <summary>
+/// The advanced criteria: last modified between two times (UTC, either end open) and size between two
+/// limits (either end open). A size limit leaves folders out, since they have no size of their own.
+/// </summary>
+public sealed record SearchFilter(DateTime? ModifiedFrom, DateTime? ModifiedTo, long? MinSize, long? MaxSize)
+{
+    public bool IsEmpty => ModifiedFrom == null && ModifiedTo == null && MinSize == null && MaxSize == null;
+
+    public bool Matches(DateTimeOffset modifiedUtc, long size, bool isDirectory)
+    {
+        var t = modifiedUtc.UtcDateTime;
+        if (ModifiedFrom is { } from && t < from) return false;
+        if (ModifiedTo is { } to && t >= to) return false;
+        if (MinSize != null || MaxSize != null)
+        {
+            if (isDirectory) return false;
+            if (MinSize is { } min && size < min) return false;
+            if (MaxSize is { } max && size > max) return false;
+        }
+        return true;
+    }
+}
+
 /// <summary>Alt+F7: find files by name, optionally containing text.</summary>
 public partial class SearchWindow : Window
 {
@@ -60,6 +83,90 @@ public partial class SearchWindow : Window
     private void TextBox_TextChanged(object sender, TextChangedEventArgs e) =>
         TextCheck.IsChecked = FindTextBox.Text.Length > 0;
 
+    // ------------------------------------------------------------------ advanced
+
+    // Filling in a criterion ticks it; clearing it unticks it
+    private void Date_Changed(object? sender, SelectionChangedEventArgs e) =>
+        DateCheck.IsChecked = FromDate.SelectedDate != null || ToDate.SelectedDate != null;
+
+    private void Age_Changed(object sender, TextChangedEventArgs e) =>
+        AgeCheck.IsChecked = AgeBox.Text.Trim().Length > 0;
+
+    private void Size_Changed(object sender, TextChangedEventArgs e) =>
+        SizeCheck.IsChecked = MinSizeBox.Text.Trim().Length > 0 || MaxSizeBox.Text.Trim().Length > 0;
+
+    /// <summary>While the section is folded away, its header says which criteria are still on.</summary>
+    private void Advanced_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsInitialized) return;   // events from controls while the window is still being built
+        var on = new List<string>();
+        if (DateCheck.IsChecked == true) on.Add("date");
+        if (AgeCheck.IsChecked == true) on.Add("age");
+        if (SizeCheck.IsChecked == true) on.Add("size");
+        AdvancedSummary.Text = !AdvancedExpander.IsExpanded && on.Count > 0 ? "   (on: " + string.Join(", ", on) + ")" : "";
+    }
+
+    private static bool TryParseNumber(string text, out double value) =>
+        double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture, out value) ||
+        double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+
+    /// <summary>Reads the advanced criteria. Returns null and shows why when something can't be read.</summary>
+    private SearchFilter? ReadFilter()
+    {
+        DateTime? from = null, to = null;
+        long? min = null, max = null;
+
+        if (DateCheck.IsChecked == true)
+        {
+            // Whole days in local time: "to" includes that day
+            from = FromDate.SelectedDate?.Date.ToUniversalTime();
+            to = ToDate.SelectedDate?.Date.AddDays(1).ToUniversalTime();
+            if (from >= to) { StatusText.Text = "The first date must not be after the second."; return null; }
+        }
+
+        if (AgeCheck.IsChecked == true)
+        {
+            if (!TryParseNumber(AgeBox.Text, out var n) || n < 0)
+            {
+                StatusText.Text = "Enter the age as a number, e.g. 30.";
+                return null;
+            }
+            var now = DateTime.Now;
+            var limit = AgeUnit.SelectedIndex switch
+            {
+                0 => now.AddMinutes(-n),
+                1 => now.AddHours(-n),
+                3 => now.AddDays(-7 * n),
+                4 => now.AddMonths(-(int)Math.Round(n)),
+                5 => now.AddYears(-(int)Math.Round(n)),
+                _ => now.AddDays(-n),
+            };
+            var utc = limit.ToUniversalTime();
+            if (AgeDirection.SelectedIndex == 0) to = to is { } t && t < utc ? t : utc;          // older than
+            else from = from is { } f && f > utc ? f : utc;                                      // newer than
+        }
+
+        if (SizeCheck.IsChecked == true)
+        {
+            long unit = SizeUnit.SelectedIndex switch { 0 => 1, 2 => 1L << 20, 3 => 1L << 30, _ => 1L << 10 };
+            foreach (var (box, isMin) in new[] { (MinSizeBox, true), (MaxSizeBox, false) })
+            {
+                if (box.Text.Trim().Length == 0) continue;
+                if (!TryParseNumber(box.Text, out var v) || v < 0)
+                {
+                    StatusText.Text = "Enter the sizes as numbers, e.g. 1,5 or 200.";
+                    return null;
+                }
+                var bytes = (long)Math.Round(v * unit);
+                if (isMin) min = bytes; else max = bytes;
+            }
+            if (min > max) { StatusText.Text = "The smallest size must not be larger than the largest."; return null; }
+        }
+
+        if (from >= to) { StatusText.Text = "No date fits both the dates and the age."; return null; }
+        return new SearchFilter(from, to, min, max);
+    }
+
     // ------------------------------------------------------------------ search
 
     private async Task StartSearchAsync()
@@ -70,6 +177,7 @@ public partial class SearchWindow : Window
         var folders = FolderBox.Text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(Environment.ExpandEnvironmentVariables).ToArray();
         if (folders.Length == 0) { StatusText.Text = "Enter a folder to search in."; return; }
+        if (ReadFilter() is not { } filter) return;
 
         Func<string, int>? matcher = null;
         if (TextCheck.IsChecked == true && FindTextBox.Text.Length > 0)
@@ -123,7 +231,7 @@ public partial class SearchWindow : Window
         string outcome;
         try
         {
-            await Task.Run(() => RunSearch(folders, patterns, options, matcher, encoding, skipBinary, ct), ct);
+            await Task.Run(() => RunSearch(folders, patterns, filter, options, matcher, encoding, skipBinary, ct), ct);
             outcome = "Done";
         }
         catch (OperationCanceledException) { outcome = "Cancelled"; }
@@ -141,7 +249,7 @@ public partial class SearchWindow : Window
         if (_results.Count > 0 && ResultsGrid.SelectedIndex < 0) ResultsGrid.SelectedIndex = 0;
     }
 
-    private void RunSearch(string[] folders, string[] patterns, EnumerationOptions options,
+    private void RunSearch(string[] folders, string[] patterns, SearchFilter filter, EnumerationOptions options,
         Func<string, int>? matcher, Encoding encoding, bool skipBinary, CancellationToken ct)
     {
         foreach (var root in folders)
@@ -164,6 +272,7 @@ public partial class SearchWindow : Window
                     ct.ThrowIfCancellationRequested();
                     if ((Interlocked.Increment(ref _scanned) & 255) == 0) _currentDir = e.Directory.ToString();
                     if (matcher != null && e.IsDirectory) return false; // text search: files only
+                    if (!filter.IsEmpty && !filter.Matches(e.LastWriteTimeUtc, e.IsDirectory ? 0 : e.Length, e.IsDirectory)) return false;
                     return Wildcard.IsMatch(e.FileName, patterns);
                 }
             };

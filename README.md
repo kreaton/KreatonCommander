@@ -45,7 +45,7 @@ The app checks for a newer version each time it starts, downloads it in the back
 - **F3 viewer** for text (with encoding detection), hex (any file size) and images. Markdown files (.md) open rendered, with tables, images and links; press 1 for the plain text and 2 to go back.
 - **Compare files** (Ctrl+Shift+C) compares the file selected in the left panel with the one in the right panel. *By line* shows the two side by side with changed, removed and added lines coloured, and F8 jumps to the next difference. *By content* compares the bytes and tells you whether the files are identical, or where they first differ.
 - **Synchronize panels** (Ctrl+Shift+S) makes the other panel's folder a copy of the active one. It first asks whether to include all subfolders or only the files in the folder itself. It copies new files, updates files that are older in the other panel and deletes files that are only there; files that are newer in the other panel are left alone. Nothing changes until you have seen the counts and the full list and chosen **Sync**, and deleted files go to the Recycle Bin unless you untick it.
-- **Search** (Alt+F7) by name and/or text inside files, plain or regex.
+- **Search** (Alt+F7) by name and/or text inside files, plain or regex. Open **Advanced search** to also limit by the date last modified (between two days), by age (older or newer than so many minutes, hours, days, weeks, months or years) and by size (between two sizes). When the section is folded away, its header shows which of these are still on.
 
 ### Drives and network
 

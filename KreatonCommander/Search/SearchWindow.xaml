@@ -16,6 +16,7 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <Grid.Resources>
                 <Style TargetType="Label">
@@ -59,6 +60,78 @@
                     <ComboBoxItem Content="UTF-16 LE" Tag="utf16"/>
                 </ComboBox>
             </WrapPanel>
+
+            <!-- Advanced: date interval, age and size. Collapsed by default; the header says what's on. -->
+            <Expander x:Name="AdvancedExpander" Grid.Row="5" Grid.ColumnSpan="2" Margin="0,4,0,0"
+                      Expanded="Advanced_Changed" Collapsed="Advanced_Changed">
+                <Expander.Header>
+                    <TextBlock>
+                        <Run Text="Advanced search"/><Run x:Name="AdvancedSummary" Foreground="#C0392B" FontWeight="SemiBold"/>
+                    </TextBlock>
+                </Expander.Header>
+                <Grid Margin="20,6,0,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.Resources>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="Margin" Value="6,0"/>
+                        </Style>
+                        <Style x:Key="Hint" TargetType="TextBlock">
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="Margin" Value="10,0,0,0"/>
+                            <Setter Property="Foreground" Value="#777"/>
+                        </Style>
+                    </Grid.Resources>
+
+                    <CheckBox x:Name="DateCheck" Content="_Date between:" Checked="Advanced_Changed" Unchecked="Advanced_Changed"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,2">
+                        <DatePicker x:Name="FromDate" Width="130" SelectedDateChanged="Date_Changed"/>
+                        <TextBlock Text="and"/>
+                        <DatePicker x:Name="ToDate" Width="130" SelectedDateChanged="Date_Changed"/>
+                        <TextBlock Style="{StaticResource Hint}" Text="Modified on these days. Leave one empty for no limit."/>
+                    </StackPanel>
+
+                    <CheckBox x:Name="AgeCheck" Grid.Row="1" Content="Ag_e:" Checked="Advanced_Changed" Unchecked="Advanced_Changed"/>
+                    <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
+                        <ComboBox x:Name="AgeDirection" Width="110" SelectedIndex="0">
+                            <ComboBoxItem Content="Older than"/>
+                            <ComboBoxItem Content="Newer than"/>
+                        </ComboBox>
+                        <TextBox x:Name="AgeBox" Width="60" Padding="2" Margin="6,0" TextChanged="Age_Changed"/>
+                        <ComboBox x:Name="AgeUnit" Width="90" SelectedIndex="2">
+                            <ComboBoxItem Content="minutes"/>
+                            <ComboBoxItem Content="hours"/>
+                            <ComboBoxItem Content="days"/>
+                            <ComboBoxItem Content="weeks"/>
+                            <ComboBoxItem Content="months"/>
+                            <ComboBoxItem Content="years"/>
+                        </ComboBox>
+                        <TextBlock Style="{StaticResource Hint}" Text="Counted back from now, by the time last modified."/>
+                    </StackPanel>
+
+                    <CheckBox x:Name="SizeCheck" Grid.Row="2" Content="Si_ze between:" Checked="Advanced_Changed" Unchecked="Advanced_Changed"/>
+                    <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
+                        <TextBox x:Name="MinSizeBox" Width="80" Padding="2" TextChanged="Size_Changed"/>
+                        <TextBlock Text="and"/>
+                        <TextBox x:Name="MaxSizeBox" Width="80" Padding="2" TextChanged="Size_Changed"/>
+                        <ComboBox x:Name="SizeUnit" Width="70" Margin="6,0,0,0" SelectedIndex="1">
+                            <ComboBoxItem Content="bytes"/>
+                            <ComboBoxItem Content="KB"/>
+                            <ComboBoxItem Content="MB"/>
+                            <ComboBoxItem Content="GB"/>
+                        </ComboBox>
+                        <TextBlock Style="{StaticResource Hint}" Text="Leave one empty for no limit. Finds files only."/>
+                    </StackPanel>
+                </Grid>
+            </Expander>
 
             <StackPanel Grid.Column="2" Grid.RowSpan="5" Margin="12,2,0,0">
                 <StackPanel.Resources>
