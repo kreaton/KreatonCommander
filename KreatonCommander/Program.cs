@@ -13,7 +13,12 @@ internal static class Program
             .OnBeforeUninstallFastCallback(_ => { try { Services.Startup.Set(false); } catch { } })
             .Run();
 
+        // Check GitHub for a newer version in the background; it installs after the app closes.
+        BackgroundUpdate.Start(BuildInfo.RepoUrl, prerelease: BuildInfo.IsPreRelease);
+
         var app = new App();
         app.Run(new MainWindow());
+
+        BackgroundUpdate.ApplyOnExit();
     }
 }

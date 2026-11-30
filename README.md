@@ -25,7 +25,7 @@ Open the **[releases page](https://github.com/kreaton/KreatonCommander/releases)
 
 The installer isn't code-signed, so Windows may warn you about it. To continue, choose **More info → Run anyway**.
 
-To get a newer version later, click the ⓘ button (or **Help → Check for updates**). While the app is in alfa, it updates to newer pre-releases. To remove the app, use **Settings → Apps → Installed apps** in Windows.
+The app checks for a newer version each time it starts, downloads it in the background and installs it when you close the app. To update right away, click the ⓘ button (or **Help → Check for updates**). While the app is in alfa, it updates to newer pre-releases. To remove the app, use **Settings → Apps → Installed apps** in Windows.
 
 ## What it does
 
@@ -104,7 +104,8 @@ The app is built with WPF on .NET 10. The Windows icons and right-click menu com
 
 | Folder | What's there |
 |---|---|
-| `MainWindow` | Menu, two panels, command line, F-key bar, all commands (`Execute(string)`), device-change hook, update check |
+| `MainWindow` | Menu, two panels, command line, F-key bar, all commands (`Execute(string)`), device-change hook, Check for updates |
+| `BackgroundUpdate` | Checks for and downloads updates at start, installs them when the app closes |
 | `Controls/FilePanel` | One panel: tabs, drive list, path bar, file grid, marking, filter, drag and drop, auto-refresh |
 | `Models/FileItem` | A row (file, folder, `..` or zip entry) |
 | `Services/FileOperations` | Copy, move, delete and extract engine (background thread, progress, overwrite prompts) |
@@ -135,7 +136,7 @@ dotnet run --project KreatonCommander
 
 Every push to `main` builds the app on GitHub Actions and publishes a new release (`.github/workflows/release.yml`). To push without releasing, add `[skip ci]` to the commit message. You can also start a release by hand from the repository's Actions tab, or run `KreatonCommander\BuildRelease.ps1` locally. Add `-LocalOnly` to build without uploading.
 
-The repository must stay public, because **Check for updates** reads its releases without logging in.
+The repository must stay public, because the update check reads its releases without logging in.
 
 ### Versioning
 
