@@ -16,6 +16,8 @@
 
 Kreaton Commander shows two folders side by side, so copying and moving is one key away. It views files, compares and synchronizes folders, searches names and file contents, opens zip files like folders and packs new ones, and uses the real Windows icons and right-click menu.
 
+▶️ **[Watch the two-minute introduction on YouTube](https://youtu.be/u2ouOSCWL3I)**
+
 > [!WARNING]
 > **This is an early pre-release (alfa).** Expect missing features and rough edges, and keep backups of files you care about. Copy, move, delete and synchronize work on real files. Deleting uses the Recycle Bin unless you hold Shift.
 
