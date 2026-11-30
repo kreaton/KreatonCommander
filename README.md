@@ -91,7 +91,7 @@ Press **F1** in the app for the full list, including the viewer's keys. It opens
 
 ## Good to know
 
-- Letters typed in a panel jump to the first matching file. With **Ctrl+F**, `*` and `?` work too, and copy, delete and marking work on the rows shown; Esc or opening another folder brings the rest back.
+- Letters typed in a panel jump to the next matching file below the cursor, going round to the top. Press the same letter again to step through all files that start with it, or type a few letters quickly to narrow it down. With **Ctrl+F**, `*` and `?` work too, and copy, delete and marking work on the rows shown; Esc or opening another folder brings the rest back.
 - Space on a folder calculates its size.
 - Panels refresh by themselves when files change on disk.
 - In the Markdown view, links to other files open in the viewer and web links open in your browser. Scripts in a Markdown file never run.

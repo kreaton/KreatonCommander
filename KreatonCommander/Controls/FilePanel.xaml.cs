@@ -923,7 +923,9 @@ public partial class FilePanel : UserControl
         e.Handled = handled;
     }
 
-    // Type-ahead: jump to the first item starting with the typed letters.
+    // Type-ahead: jump to the next item starting with the typed letters, from the cursor down and
+    // round to the top. Typing the same letter again ("d", "d", "d") steps through all items with that
+    // letter; typing more letters quickly ("doc") narrows the search and keeps the cursor if it still fits.
     private void FileGrid_PreviewTextInput(object sender, TextCompositionEventArgs e)
     {
         if (string.IsNullOrEmpty(e.Text) || char.IsControl(e.Text[0]) || e.Text == " " || _view == null) return;
@@ -931,9 +933,23 @@ public partial class FilePanel : UserControl
         if ((now - _quickSearchTime).TotalMilliseconds > 1000) _quickSearch = "";
         _quickSearchTime = now;
         _quickSearch += e.Text;
-        var match = _view.Cast<FileItem>()
-            .FirstOrDefault(i => !i.IsParent && i.Name.StartsWith(_quickSearch, StringComparison.OrdinalIgnoreCase));
-        if (match != null) SetCursor(match, true);
+
+        // One letter, or the same letter repeated: step to the next item with that letter
+        bool step = _quickSearch.All(c => char.ToUpperInvariant(c) == char.ToUpperInvariant(_quickSearch[0]));
+        var prefix = step ? _quickSearch[..1] : _quickSearch;
+
+        var items = _view.Cast<FileItem>().ToList();
+        int current = CurrentItem is { } cur ? items.IndexOf(cur) : -1;
+        int start = step ? current + 1 : Math.Max(current, 0);
+        for (int n = 0; n < items.Count; n++)
+        {
+            var item = items[(start + n) % items.Count];
+            if (!item.IsParent && item.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                SetCursor(item, true);
+                break;
+            }
+        }
         e.Handled = true;
     }
 
