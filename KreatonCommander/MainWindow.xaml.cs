@@ -77,6 +77,8 @@ public partial class MainWindow : Window
 
         VersionStatus.Text = "v" + BuildInfo.Version;
         VersionStatus.ToolTip = BuildInfo.Display;
+        BackgroundUpdate.UpdateReady += v => Dispatcher.BeginInvoke(() => ShowUpdateReady(v));
+        if (BackgroundUpdate.ReadyVersion is string ready) ShowUpdateReady(ready);
         ShowHiddenMenu.IsChecked = _settings.ShowHidden;
         foreach (var p in new[] { LeftPanel, RightPanel })
         {
@@ -926,7 +928,31 @@ public partial class MainWindow : Window
         catch (Exception ex) { Warn($"{file}: {ex.Message}"); }
     }
 
-    private void VersionStatus_Click(object sender, MouseButtonEventArgs e) => Execute("About");
+    private void VersionStatus_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (BackgroundUpdate.ReadyVersion is not string version)
+        {
+            Execute("About");
+            return;
+        }
+        var answer = MessageBox.Show(this,
+            $"Version {version} has been downloaded.\n\nRestart now to update? Your tabs and settings are kept. " +
+            "If you choose No, it is installed when you close the app.",
+            "Update ready", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes) return;
+        Window_Closing(this, new CancelEventArgs()); // save tabs and window position first
+        BackgroundUpdate.RestartNow();
+    }
+
+    /// <summary>The version at the bottom right turns into a notice once a new version is downloaded.</summary>
+    private void ShowUpdateReady(string version)
+    {
+        VersionStatus.Text = $"Update {version} ready – restart";
+        VersionStatus.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2F, 0x55, 0xD4));
+        VersionStatus.FontWeight = FontWeights.SemiBold;
+        VersionStatus.ToolTip = $"{BuildInfo.Display}\nVersion {version} is downloaded. Click to restart and update now; " +
+                                "otherwise it is installed when you close the app.";
+    }
 
     private async Task CheckForUpdatesAsync(Window owner)
     {
