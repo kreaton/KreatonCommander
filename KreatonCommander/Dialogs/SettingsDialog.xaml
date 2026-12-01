@@ -71,7 +71,7 @@
                               SelectionChanged="ListFont_Changed" LostFocus="ListFont_Changed"/>
                     <TextBlock Text="Size:" VerticalAlignment="Center" Margin="12,0,6,0"/>
                     <ComboBox x:Name="SizeBox" Width="62" IsEditable="True" SelectionChanged="ListFont_Changed" LostFocus="ListFont_Changed"
-                              ToolTip="Points, as in Word and Total Commander"/>
+                              ToolTip="Points, as in Word"/>
                     <TextBlock Text="Line spacing:" VerticalAlignment="Center" Margin="12,0,6,0"/>
                     <ComboBox x:Name="SpacingBox" Width="62" IsEditable="True" SelectionChanged="ListFont_Changed" LostFocus="ListFont_Changed"
                               ToolTip="Extra pixels between rows"/>
