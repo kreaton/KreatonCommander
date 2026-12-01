@@ -68,8 +68,8 @@
             <Border x:Name="PreReleaseNote" Margin="0,14,0,0" Padding="12,8" Background="#FFF4D6"
                     BorderBrush="#F2B21B" BorderThickness="4,0,0,0" CornerRadius="4">
                 <TextBlock TextWrapping="Wrap" Foreground="#1F2430">
-                    <Run FontWeight="SemiBold" Text="Early pre-release (alfa)."/>
-                    <Run Text="Expect rough edges, and keep backups of files you care about."/>
+                    <Run FontWeight="SemiBold" Text="Pre-release (beta)."/>
+                    <Run Text="Nearly finished, but there may still be rough edges. Keep backups of files you care about."/>
                 </TextBlock>
             </Border>
 

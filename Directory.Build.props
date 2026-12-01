@@ -3,14 +3,14 @@
   <!--
     Version: Major.Minor is set here by hand; the patch is passed in by BuildRelease.ps1 as
     /p:BuildNumber=<n> (one higher than the last release) and stays 0 for local builds.
-    While PreReleaseLabel is set, versions get it as a suffix (0.0.1-alfa) and releases are
+    While PreReleaseLabel is set, versions get it as a suffix (0.0.1-beta) and releases are
     published as GitHub pre-releases. Clear it for the first stable release.
-    The SDK appends the git commit to InformationalVersion (0.0.1-alfa+<sha>), and the build time
+    The SDK appends the git commit to InformationalVersion (0.0.1-beta+<sha>), and the build time
     is stamped below. The app reads all of it through BuildInfo; Velopack packs the same version.
   -->
   <PropertyGroup>
     <MajorMinor>0.0</MajorMinor>
-    <PreReleaseLabel>alfa</PreReleaseLabel>
+    <PreReleaseLabel>beta</PreReleaseLabel>
     <BuildNumber Condition="'$(BuildNumber)' == ''">0</BuildNumber>
     <Version>$(MajorMinor).$(BuildNumber)</Version>
     <Version Condition="'$(PreReleaseLabel)' != ''">$(MajorMinor).$(BuildNumber)-$(PreReleaseLabel)</Version>

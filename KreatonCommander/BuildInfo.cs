@@ -10,7 +10,7 @@ public static class BuildInfo
 
     private static readonly Assembly Assembly = typeof(BuildInfo).Assembly;
 
-    // "0.0.1-alfa+a1b2c3d4..." - the part after + is the git commit, when the build had one.
+    // "0.0.1-beta+a1b2c3d4..." - the part after + is the git commit, when the build had one.
     private static readonly string[] Informational =
         (Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0")
         .Split('+', 2);
@@ -30,7 +30,7 @@ public static class BuildInfo
     /// <summary>True for alfa/beta builds (a version with a "-label").</summary>
     public static bool IsPreRelease => Version.Contains('-');
 
-    /// <summary>"v0.0.1-alfa · 2026-11-29 14:32 · a1b2c3d", with the build time in the PC's local time.</summary>
+    /// <summary>"v0.0.1-beta · 2026-11-29 14:32 · a1b2c3d", with the build time in the PC's local time.</summary>
     public static string Display { get; } = string.Join(" · ", new[]
     {
         "v" + Version,

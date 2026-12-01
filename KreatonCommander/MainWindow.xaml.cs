@@ -33,7 +33,7 @@ public partial class MainWindow : Window
     private readonly List<MenuCommand> _commands;
     private readonly string[] _buttons;
 
-    // Pre-release builds (0.0.1-alfa) follow GitHub pre-releases; stable builds only stable releases.
+    // Pre-release builds (0.0.1-beta) follow GitHub pre-releases; stable builds only stable releases.
     private readonly UpdateManager _updateManager =
         new(new GithubSource(BuildInfo.RepoUrl, accessToken: null, prerelease: BuildInfo.IsPreRelease));
 
