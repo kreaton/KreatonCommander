@@ -73,6 +73,7 @@ public static partial class Shortcuts
             S("Shift+Drag", "Between panels: move"),
             S("Drop", "From Explorer: open the dropped folder"),
             S("Ctrl+Drop / Shift+Drop", "From Explorer: copy / move here"),
+            S("Drop a link", "From a browser: save it here as a .url shortcut"),
         ]),
         new("Commands", "The command line runs in PowerShell by default; see Commands → Settings.",
         [

@@ -40,7 +40,7 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 - **Two panels with tabs:** Ctrl+T opens a tab, Ctrl+W closes it and Ctrl+Tab switches. Tabs are remembered between runs. The active panel's path bar is blue. When both panels show the same folder, both path bars turn red and say *(Same directory)*.
 - **Copy, move, delete, rename and new folder,** with progress and overwrite prompts. Copying into the same folder makes `name - copy 01.ext`.
 - **Real Windows icons and the Windows right-click menu,** including *Send to*, *Open with* and *New*.
-- **Drag and drop:** between panels it copies; hold Shift to move. A folder dragged in from Explorer opens in the panel; hold Ctrl to copy or Shift to move into it instead. You can also drag files out to Explorer and other apps.
+- **Drag and drop:** between panels it copies; hold Shift to move. A folder dragged in from Explorer opens in the panel; hold Ctrl to copy or Shift to move into it instead. You can also drag files out to Explorer and other apps. Drag a link, the address bar or a tab from a web browser onto a panel and it is saved there as an Internet shortcut named after the page (`Page title.url`), which opens the page in your browser; drop it on a folder row to save it in that folder.
 - **Zip files open like folders** (.zip, .jar, .nupkg, .vsix), read-only: view, copy out and drag out.
 - **Pack** (Alt+F5) puts the marked files and folders into a new .zip, keeping the folders' structure, or a single file into a .gz. You choose the name, whether it goes in the other panel or this one, and the compression. It uses .NET's own compression, so nothing extra is installed.
 - **Filter:** Ctrl+F shows only the files and folders whose name contains what you type.
