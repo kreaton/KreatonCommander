@@ -1,8 +1,8 @@
 // Makes one ElevenLabs voice clip per narration line, saved as public/voice/01.mp3, 02.mp3 ... for the video.
 // It reads narration.txt or narration.srt (both written by scripts/make-srt.mjs).
-// The API key comes from the ELEVENLABS_API_KEY environment variable, never from a file in the repository.
+// The API key comes from --key or, without it, the ELEVENLABS_API_KEY environment variable – never from a file in the repository.
 //
-//   dotnet run -- [--voice lily|sarah|rachel|<voice id>] [--in ../../narration.txt] [--out ../../public/voice]
+//   dotnet run -- [--key <api key>] [--voice lily|sarah|rachel|<voice id>] [--in ../../narration.txt] [--out ../../public/voice]
 //                 [--only 3,7-9] [--force] [--model eleven_multilingual_v2] [--dry-run]
 //
 // Clips that are already there are skipped, unless --force or --only names them.
@@ -47,10 +47,10 @@ if (options.DryRun)
     return 0;
 }
 
-var key = Environment.GetEnvironmentVariable("ELEVENLABS_API_KEY");
+var key = options.Key ?? Environment.GetEnvironmentVariable("ELEVENLABS_API_KEY");
 if (string.IsNullOrWhiteSpace(key))
 {
-    Console.Error.WriteLine("Set ELEVENLABS_API_KEY to your ElevenLabs API key first, for example:");
+    Console.Error.WriteLine("Give your ElevenLabs API key with --key <key>, or set ELEVENLABS_API_KEY first, for example:");
     Console.Error.WriteLine("  $env:ELEVENLABS_API_KEY = '<your key>'");
     return 1;
 }
@@ -79,6 +79,14 @@ foreach (var line in todo)
     {
         using var content = new StringContent(json, Encoding.UTF8, "application/json");
         using var response = await http.PostAsync($"https://api.elevenlabs.io/v1/text-to-speech/{voiceId}?output_format=mp3_44100_128", content);
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            // A wrong key fails every line the same way, so stop at the first one.
+            Console.WriteLine("failed");
+            Console.Error.WriteLine($"ElevenLabs refused the API key: {await response.Content.ReadAsStringAsync()}");
+            Console.Error.WriteLine(options.Key != null ? "Check the key given with --key." : "Check ELEVENLABS_API_KEY, or give the key with --key.");
+            return 1;
+        }
         if (!response.IsSuccessStatusCode)
             throw new Exception($"{(int)response.StatusCode} {response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
         var bytes = await response.Content.ReadAsByteArrayAsync();
@@ -132,18 +140,25 @@ static class Narration
     }
 }
 
-record Options(string Voice, string Input, string Output, string Model, HashSet<int>? Only, bool Force, bool DryRun)
+record Options(string? Key, string Voice, string Input, string Output, string Model, HashSet<int>? Only, bool Force, bool DryRun)
 {
     public static Options? Parse(string[] args, string video)
     {
+        string? key = null;
         string voice = "lily", input = Path.Combine(video, "narration.txt"), output = Path.Combine(video, "public", "voice"), model = "eleven_multilingual_v2";
         HashSet<int>? only = null;
         bool force = false, dry = false;
         for (var i = 0; i < args.Length; i++)
         {
-            string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{args[i]} needs a value");
+            if (Value(args[i]) && (i + 1 >= args.Length || args[i + 1].StartsWith("--")))
+            {
+                Console.Error.WriteLine($"{args[i]} needs a value.");
+                return null;
+            }
+            string Next() => args[++i];
             switch (args[i].ToLowerInvariant())
             {
+                case "--key": key = Next(); break;
                 case "--voice": voice = Next(); break;
                 case "--in": input = Path.GetFullPath(Next()); break;
                 case "--out": output = Path.GetFullPath(Next()); break;
@@ -152,7 +167,7 @@ record Options(string Voice, string Input, string Output, string Model, HashSet<
                 case "--force": force = true; break;
                 case "--dry-run": dry = true; break;
                 default:
-                    Console.Error.WriteLine($"Unknown option {args[i]}. Options: --voice lily|sarah|rachel|<id>, --in, --out, --only 3,7-9, --force, --model, --dry-run");
+                    Console.Error.WriteLine($"Unknown option {args[i]}. Options: --key <api key>, --voice lily|sarah|rachel|<id>, --in, --out, --only 3,7-9, --force, --model, --dry-run");
                     return null;
             }
         }
@@ -161,8 +176,10 @@ record Options(string Voice, string Input, string Output, string Model, HashSet<
             Console.Error.WriteLine($"Can't find {input}. Run node scripts/make-srt.mjs in the video folder first.");
             return null;
         }
-        return new Options(voice, input, output, model, only, force, dry);
+        return new Options(key, voice, input, output, model, only, force, dry);
     }
+
+    static bool Value(string option) => option.ToLowerInvariant() is "--key" or "--voice" or "--in" or "--out" or "--model" or "--only";
 
     static HashSet<int> ParseNumbers(string list)
     {

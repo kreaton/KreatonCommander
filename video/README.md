@@ -44,7 +44,7 @@ node scripts/make-srt.mjs
 
 It writes `narration.srt`, which is ready to upload to YouTube as subtitles, and `narration.txt`, which has one numbered line per clip, for a text-to-speech tool. It warns about a line that is too long for the time before the next one.
 
-To add a voice, make one clip per line and save them as `public/voice/01.mp3`, `02.mp3` and so on, in the order of `narration.txt`, then render again. `tools/NarrationVoice` makes them with the ElevenLabs API. It reads your key from the `ELEVENLABS_API_KEY` environment variable, so the key never goes into the repository.
+To add a voice, make one clip per line and save them as `public/voice/01.mp3`, `02.mp3` and so on, in the order of `narration.txt`, then render again. `tools/NarrationVoice` makes them with the ElevenLabs API. It takes your API key from `--key <key>` or, without that, from the `ELEVENLABS_API_KEY` environment variable, so the key never goes into the repository. `--key` wins when both are there.
 
 ```powershell
 $env:ELEVENLABS_API_KEY = '<your key>'
@@ -52,6 +52,12 @@ $env:ELEVENLABS_API_KEY = '<your key>'
 
 ```powershell
 dotnet run --project tools/NarrationVoice -- --voice lily
+```
+
+Or give the key on the command line:
+
+```powershell
+dotnet run --project tools/NarrationVoice -- --key <your key> --voice lily
 ```
 
 The voice is `lily` (the default), `sarah` or `rachel`, or any ElevenLabs voice ID. `--in narration.srt` reads the SRT file instead. Clips that are already there are skipped. `--only 4,7-9` remakes just those lines, and `--force` remakes all of them. `--dry-run` lists what it would send, without calling the API. Each request includes the lines before and after, so the tone stays the same from clip to clip. Each clip starts on its line's beat, and the music is turned down under it. Without clips, the video is music only.
