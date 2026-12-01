@@ -1,20 +1,24 @@
 Title: Kreaton Commander – a free two-panel file manager for Windows
 
-Kreaton Commander shows two folders side by side, so copying and moving is one key away. It's a free, open-source file manager for Windows in the Norton and Total Commander tradition.
+Kreaton Commander shows two folders side by side, so copying and moving is one key away. It's a free, open-source file manager for Windows, with no account, no ads and no reminders to pay.
 
-In two minutes:
+In six minutes:
+• A tour of the whole window, part by part: which panel is the source, and which is the target
 • Two panels with tabs that are remembered between runs
 • Mark files and copy (F5) or move (F6) them to the other panel
-• The F3 viewer for text, hex and pictures, with Markdown files shown rendered
-• Ctrl+F to filter a long folder, and Ctrl+D for the folders you use most
+• The F3 viewer for text, hex and pictures, with Markdown files shown rendered, like a web page
+• Ctrl+F to filter a long folder, and Ctrl+D for the folders you use most – collected by itself, with your own pinned at the top
 • Zip files that open like folders, and Alt+F5 to pack files into a new zip
 • Search (Alt+F7) by name and by the text inside files, or by date, age and size
-• Compare two files line by line, and synchronize a folder with its backup
-• The real Windows icons and right-click menu, network drives and a built-in command line
-• A key for everything. F1 lists them all.
+• Compare two files line by line, and synchronize a folder with its backup – with a preview of every copy and delete first
+• F12 finds any command by part of its name or key, and puts it on one of eight numbered buttons (Alt+1–8)
+• A command line that knows your files: Ctrl+L to get there, Ctrl+Enter for the file name, Ctrl+Shift+Enter for the full path, or drop files on it
+• The real Windows icons and right-click menu, drag and drop with Explorer, and network drives
+• Careful with your files: deleting goes to the Recycle Bin, a copy into the same folder becomes "name - copy 01", zips are read-only, and updates install only when you say yes
+• A key for everything (F1 lists them all), and an illustrated user guide
 
-Download for Windows:https://github.com/kreaton/KreatonCommander/releases
-Pick the newest release and run KreatonCommander-win-Setup.exe. The app keeps itself up to date.
+Download for Windows: https://github.com/kreaton/KreatonCommander/releases
+Pick the newest release and run KreatonCommander-win-Setup.exe. When an update is ready, the app asks before it installs it.
 
 Source code (MIT): https://github.com/kreaton/KreatonCommander
 Illustrated user guide (PDF): https://github.com/kreaton/KreatonCommander/blob/main/booklet/Guide%20to%20Kreaton%20Commander.pdf
@@ -23,17 +27,22 @@ Illustrated user guide (PDF): https://github.com/kreaton/KreatonCommander/blob/m
 
 Chapters
 0:00 Kreaton Commander
-0:12 Two panels, marking and copying
-0:29 The viewer and the filter
-0:43 Most used folders and zip files
-0:57 Search and Compare
-1:13 Synchronize, and at home in Windows
-1:28 Command line and keyboard
-1:44 Free and open source
+0:12 The whole window, part by part
+0:45 Source and target
+1:01 Tabs, marking and copying
+1:32 The viewer, the filter and the most used folders
+2:15 Zip files and Search
+2:47 Compare and Synchronize
+3:20 Find any command, and make your own buttons
+3:43 The command line
+3:59 At home in Windows, and Settings
+4:25 Careful with your files
+4:42 Every key, and the user guide
+5:15 Free and open source
 
 Music: Organized Flow, made with ElevenLabs
 Made by Per Hejndorf, with Claude (Anthropic). The files shown are demo folders made for this video.
 
-Kreaton Commander is an independent project. It is not affiliated with Microsoft or Ghisler Software (Total Commander).
+Kreaton Commander is an independent project, not affiliated with Microsoft.
 
-#filemanager #windows #opensource #totalcommander #productivity
+#filemanager #windows #opensource #productivity

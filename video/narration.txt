@@ -1,0 +1,34 @@
+01	00:00	This is Kreaton Commander.
+02	00:04	Two folders side by side. Every file one key away.
+03	00:09	Find. Copy. Done.
+04	00:12	The whole window, part by part.
+05	00:16	The menu bar has every command.
+06	00:19	Tabs hold more folders on each side.
+07	00:22	The drive list, with the free space.
+08	00:25	The path bar. Blue means active.
+09	00:28	The files. Marked ones turn red.
+10	00:31	The status line counts what is marked.
+11	00:34	The command line runs in this folder.
+12	00:37	Eight buttons. You choose what they do.
+13	00:40	And the version, with updates.
+14	00:45	The panel you are in is the source.
+15	00:51	The other panel is the target.
+16	00:56	F5 copies across, F6 moves. Tab swaps the sides.
+17	01:02	Each side has its own tabs, and they are all there again the next time you start.
+18	01:16	Insert marks files. F5 copies them to the other panel, F6 moves them, F2 renames and F8 deletes.
+19	01:32	F3 looks inside a file: text, hex or pictures. A Markdown file opens rendered, like a web page.
+20	01:49	In a long folder, Control F shows only the names that match what you type.
+21	02:01	Control D lists the folders you use most, all by itself. Pin the ones you always want.
+22	02:15	Zip files open like folders. Look inside and copy out, or pack new ones with Alt F5.
+23	02:32	Alt F7 searches names and the text inside files, and narrows it down by date, age and size.
+24	02:48	Control Shift C compares two files line by line, and colours every change.
+25	03:04	Synchronize makes a backup match its source, and shows you every copy and delete before anything happens.
+26	03:21	Can't remember a key? Press F12 and type part of a name. Enter runs the command, and Alt with a number puts it on one of your eight buttons.
+27	03:43	Control L jumps to the command line. Add file names or full paths with a key, or simply drop files on it.
+28	03:59	It feels at home in Windows: the real right-click menu, drag and drop, and network drives.
+29	04:14	Pick your own shell, editor and font, and start it with Windows.
+30	04:26	And it is careful with your files. Deleted files go to the Recycle Bin, and nothing is updated without your yes.
+31	04:42	Everything has a key, and F1 lists them all.
+32	04:59	A free, illustrated user guide takes you from the first start to the advanced features.
+33	05:15	Kreaton Commander is free and open source, with no account and no ads.
+34	05:27	Kreaton Commander. Find, copy, done.

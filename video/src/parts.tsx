@@ -23,19 +23,25 @@ const COLOR_TRACK: [number, string][] = [
 	[0, ACCENT.blue],
 	[16, ACCENT.amber],
 	[24, ACCENT.blue],
-	[40, ACCENT.red],
-	[56, ACCENT.sky],
-	[72, ACCENT.green],
-	[84, ACCENT.violet],
-	[96, ACCENT.amber],
-	[112, ACCENT.sky],
-	[128, ACCENT.orange],
-	[144, ACCENT.green],
-	[160, ACCENT.blue],
-	[172, ACCENT.violet],
-	[184, ACCENT.blue],
-	[204, ACCENT.amber],
-	[216, ACCENT.blue],
+	[88, ACCENT.amber],
+	[120, ACCENT.blue],
+	[148, ACCENT.red],
+	[180, ACCENT.sky],
+	[212, ACCENT.green],
+	[236, ACCENT.violet],
+	[264, ACCENT.amber],
+	[296, ACCENT.sky],
+	[328, ACCENT.orange],
+	[360, ACCENT.green],
+	[392, ACCENT.violet],
+	[436, ACCENT.blue],
+	[468, ACCENT.sky],
+	[496, ACCENT.green],
+	[520, ACCENT.red],
+	[552, ACCENT.blue],
+	[584, ACCENT.amber],
+	[616, ACCENT.violet],
+	[640, ACCENT.blue],
 ];
 
 // The Short has the same story with fewer scenes.
@@ -235,7 +241,9 @@ export const Shot = ({name, from: landscapeFrom = WHOLE, to: landscapeTo = lands
 	const t = spring({frame, fps, durationInFrames: moveFrames ?? 26, config: {damping: 200}});
 	const linear = interpolate(frame, [0, moveFrames ?? durationInFrames], [0, 1], {extrapolateRight: 'clamp'});
 	const k = moveFrames === undefined ? linear : t;
-	const z = from.z + (to.z - from.z) * k;
+	// After the move, a slow push in, so a long-held picture still lives while the narrator speaks.
+	const drift = moveFrames === undefined ? 0 : interpolate(frame, [moveFrames, moveFrames + 600], [0, 0.06], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+	const z = (from.z + (to.z - from.z) * k) * (1 + drift);
 	const fx = from.x + (to.x - from.x) * k;
 	const fy = from.y + (to.y - from.y) * k;
 
