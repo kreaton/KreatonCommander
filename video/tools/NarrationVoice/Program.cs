@@ -42,8 +42,9 @@ if (todo.Count == 0) { Console.WriteLine("Nothing to do. Use --force to make the
 
 if (options.DryRun)
 {
+    Console.WriteLine("DRY RUN (--dry-run): nothing is sent to ElevenLabs and no clips are made.");
     foreach (var l in todo) Console.WriteLine($"  {l.Number:D2}  {l.Text}");
-    Console.WriteLine($"{todo.Sum(l => l.Text.Length)} characters would be sent.");
+    Console.WriteLine($"{todo.Sum(l => l.Text.Length)} characters would be sent. Leave out --dry-run to make the clips.");
     return 0;
 }
 
