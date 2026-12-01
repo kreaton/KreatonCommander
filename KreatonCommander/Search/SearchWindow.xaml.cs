@@ -361,11 +361,24 @@ public partial class SearchWindow : Window
         if (Selected is { IsDirectory: false } r) _view(r.FullPath);
     }
 
-    private void ResultsGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e) => GoToSelected();
+    /// <summary>Goes to the selected file in the main window and closes the search.</summary>
+    private void GoToSelectedAndClose()
+    {
+        if (Selected == null) return;
+        GoToSelected();
+        Close();
+    }
+
+    private void ResultsGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        // Only a double-click on a result row, not on a column header or the scroll bar.
+        if (e.OriginalSource is DependencyObject d && ItemsControl.ContainerFromElement(ResultsGrid, d) is DataGridRow)
+            GoToSelectedAndClose();
+    }
 
     private void ResultsGrid_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter) { GoToSelected(); e.Handled = true; }
+        if (e.Key == Key.Enter) { GoToSelectedAndClose(); e.Handled = true; }
     }
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
