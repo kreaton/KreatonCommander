@@ -1,6 +1,6 @@
 # Guide to Kreaton Commander
 
-An illustrated, non-technical user guide (A5 booklet, about 45 pages).
+An illustrated, non-technical user guide (A5 booklet, about 46 pages).
 
 | File | What it is |
 |---|---|

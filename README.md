@@ -133,7 +133,7 @@ The app is built with WPF on .NET 10. The Windows icons and right-click menu com
 | `Viewer/` | F3 viewer: text, Markdown, hex and image |
 | `Search/` | Alt+F7 search |
 | `Dialogs/` | Sync, compare, settings, About and the smaller dialogs |
-| `Help/` | The F1 shortcuts window |
+| `Help/` | The F1 shortcuts window and the F12 command list |
 | `tools/make-icon.cs` | Draws the app icon: `dotnet run tools/make-icon.cs -- KreatonCommander/Assets` |
 
 ### Build and run
