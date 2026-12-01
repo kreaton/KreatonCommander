@@ -23,7 +23,7 @@ Pick the newest release and run KreatonCommander-win-Setup.exe. When an update i
 Source code (MIT): https://github.com/kreaton/KreatonCommander
 Illustrated user guide (PDF): https://github.com/kreaton/KreatonCommander/blob/main/booklet/Guide%20to%20Kreaton%20Commander.pdf
 
-⚠️ This is an early pre-release (alfa). Expect rough edges, and keep backups of files you care about.
+⚠️ This is a pre-release (beta). It is nearly finished, but keep backups of files you care about.
 
 Chapters
 0:00 Kreaton Commander

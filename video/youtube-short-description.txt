@@ -3,7 +3,7 @@ Title: Two folders side by side, every file one key away #shorts
 Kreaton Commander is a free, open-source two-panel file manager for Windows. It copies with F5, views with F3, opens zips like folders, searches names and contents, compares files and syncs folders.
 
 Download: https://github.com/kreaton/KreatonCommander/releases
-Early pre-release (alfa). Keep backups.
+Pre-release (beta). Keep backups.
 
 Music: Organized Flow, made with ElevenLabs
 

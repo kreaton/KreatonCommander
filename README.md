@@ -2,7 +2,7 @@
 
 [![Release](https://img.shields.io/github/v/release/kreaton/KreatonCommander?include_prereleases)](https://github.com/kreaton/KreatonCommander/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-![Status: alfa](https://img.shields.io/badge/status-alfa-orange)
+![Status: beta](https://img.shields.io/badge/status-beta-yellow)
 ![Windows](https://img.shields.io/badge/platform-Windows-lightgrey)
 ![.NET 10](https://img.shields.io/badge/.NET-10-lightgrey)
 ![WPF](https://img.shields.io/badge/UI-WPF-lightgrey)
@@ -21,7 +21,7 @@ Kreaton Commander shows two folders side by side, so copying and moving is one k
 ▶️ **[Watch the six-minute introduction on YouTube](https://youtu.be/DjgbKSL25FI)**
 
 > [!WARNING]
-> **This is an early pre-release (alfa).** Expect missing features and rough edges, and keep backups of files you care about. Copy, move, delete and synchronize work on real files. Deleting uses the Recycle Bin unless you hold Shift.
+> **This is a pre-release (beta).** It is nearly finished, but there may still be rough edges, and keep backups of files you care about. Copy, move, delete and synchronize work on real files. Deleting uses the Recycle Bin unless you hold Shift.
 
 ## Install
 
@@ -29,7 +29,7 @@ Open the **[releases page](https://github.com/kreaton/KreatonCommander/releases)
 
 The installer isn't code-signed, so Windows may warn you about it. To continue, choose **More info → Run anyway**.
 
-Each time the app starts, it checks for a newer version and downloads it in the background, then asks whether to install it. **Yes** restarts it with the new version, keeping your tabs and settings. With **No**, nothing is installed, and the version at the bottom right says **Update … ready – install** until you click it. To update right away, click the ⓘ button (or **Help → Check for updates**). While the app is in alfa, it updates to newer pre-releases. To remove the app, use **Settings → Apps → Installed apps** in Windows.
+Each time the app starts, it checks for a newer version and downloads it in the background, then asks whether to install it. **Yes** restarts it with the new version, keeping your tabs and settings. With **No**, nothing is installed, and the version at the bottom right says **Update … ready – install** until you click it. To update right away, click the ⓘ button (or **Help → Check for updates**). While the app is in beta, it updates to newer pre-releases. To remove the app, use **Settings → Apps → Installed apps** in Windows.
 
 New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20to%20Kreaton%20Commander.pdf)** (PDF booklet) takes you from the first start to advanced use.
 
@@ -156,10 +156,10 @@ The repository must stay public, because the update check reads its releases wit
 
 ### Versioning
 
-Versions look like **0.0.1-alfa**, and the full build reads like `v0.0.1-alfa · 2026-11-29 19:30 · 30711c7` (version · build time · commit).
+Versions look like **0.0.1-beta**, and the full build reads like `v0.0.1-beta · 2026-11-29 19:30 · 30711c7` (version · build time · commit).
 
 - **Major.Minor** is set by hand with `<MajorMinor>` in [`Directory.Build.props`](Directory.Build.props). Raise it for bigger changes.
-- **The pre-release label** is set with `<PreReleaseLabel>` in the same file (now `alfa`). While it's set, releases are published as GitHub pre-releases and the app's update check follows pre-releases. Empty it for the first stable release.
+- **The pre-release label** is set with `<PreReleaseLabel>` in the same file (now `beta`). While it's set, releases are published as GitHub pre-releases and the app's update check follows pre-releases. Empty it for the first stable release.
 - **The last number** is worked out by `BuildRelease.ps1`: one higher than the latest release with the same Major.Minor. The first release starts at 1 for 0.0 and at 0 otherwise. It's passed to the build as `-p:BuildNumber=…`, and local builds use 0.
 - **The commit** is added by the .NET SDK from git. The build time is stamped in by `Directory.Build.props`, and `KreatonCommander/BuildInfo.cs` puts it all together.
 

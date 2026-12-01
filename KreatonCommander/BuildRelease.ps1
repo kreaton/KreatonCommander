@@ -17,7 +17,7 @@ $RepoUrl = "https://github.com/kreaton/KreatonCommander"
 $PublishDir = ".\publish"
 $ReleasesDir = ".\Releases"
 
-# Major.Minor and the pre-release label ("alfa") come from Directory.Build.props.
+# Major.Minor and the pre-release label ("beta") come from Directory.Build.props.
 # While there is a label, releases are GitHub pre-releases, so vpk must look at those too.
 $props = ([xml](Get-Content -Path "..\Directory.Build.props" -Raw)).Project.PropertyGroup
 $majorMinor = $props.MajorMinor
@@ -34,7 +34,7 @@ if (-not $LocalOnly) {
 }
 
 # The patch is one higher than the last release with the same Major.Minor. It is read from the full
-# package's file name (KreatonCommander-0.0.1-alfa-full.nupkg) because vpk download only fetches the
+# package's file name (KreatonCommander-0.0.1-beta-full.nupkg) because vpk download only fetches the
 # package: a clean Releases folder has no releases.win.json. A 0.0 version starts at 1, not 0.0.0.
 $buildNumber = if ($majorMinor -eq "0.0") { 1 } else { 0 }
 $last = Get-ChildItem -Path $ReleasesDir -Filter "$AppName-*-full.nupkg" -ErrorAction SilentlyContinue
