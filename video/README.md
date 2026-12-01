@@ -1,11 +1,33 @@
-# Kreaton Commander promo video
+# Kreaton Commander promo videos
 
-Two introductions to Kreaton Commander, made with [Remotion](https://www.remotion.dev/) the same way as the Image Lightbox and Audiofile Player promos. Both are 4K for YouTube:
+Introductions to Kreaton Commander, made with [Remotion](https://www.remotion.dev/) the same way as the Image Lightbox and Audiofile Player promos. All are 4K for YouTube:
 
-| Composition | Format | Length | File |
-|---|---|---|---|
-| `Promo` | Landscape, 3840×2160 | 358 s | `out/kreatoncommander-promo-4k.mp4`, on YouTube at https://youtu.be/DjgbKSL25FI |
-| `PromoShort` | Portrait, 2160×3840, for YouTube Shorts | 58 s | `out/kreatoncommander-short-4k.mp4` |
+| Composition | Format | Length | Sound | File |
+|---|---|---|---|---|
+| `Beta` | Landscape, 3840×2160 | 5:32 | None | `out/kreatoncommander-beta-4k.mp4` |
+| `BetaShort` | Portrait, 2160×3840, for YouTube Shorts | 58 s | None | `out/kreatoncommander-beta-short-4k.mp4` |
+| `Promo` | Landscape, 3840×2160 | 358 s | Music, voice | `out/kreatoncommander-promo-4k.mp4`, on YouTube at https://youtu.be/DjgbKSL25FI |
+| `PromoShort` | Portrait, 2160×3840 | 58 s | Music | `out/kreatoncommander-short-4k.mp4` |
+
+## The beta video
+
+`Beta` and `BetaShort` (`src/beta/Beta.tsx`) show version 0.0.21-beta. They are silent: no music, no voice, and no audio track (`--muted`), so sound can be added later in any editor. They are timed in seconds, not in beats.
+
+`Beta` opens with the name, a *beta* badge and *Find. Copy. Done.*, then explains the whole window part by part, and source and target. Then come copying, the viewer, the filter, the most used folders, F12 and the eight buttons, the command line, dropping a link from a web browser (new in the beta), zip files, Search, Compare, Synchronize, Windows integration, *careful with your files*, Settings, the keys and the user guide. It ends with the open-source note, the title and the credits.
+
+`BetaShort` stays under a minute: copying, F12, the link drop, zip files, Search and Synchronize, at about twice the pace (the `Pace` context in `Beta.tsx`).
+
+```bash
+npm run render:beta
+```
+
+```bash
+npm run render:beta-short
+```
+
+`src/beta/narration.json` holds lines a narrator can read over the beta video, each with its time in seconds (`at`). `node scripts/make-srt.mjs` turns them into `narration.srt` and `narration.txt` (see below).
+
+## The music video
 
 The landscape video is cut to the music: every cut lands on a beat of the song (117.5 BPM), and it ends with the song, just under six minutes in. Most scenes are 24 to 32 beats long. It opens with the name and *Find. Copy. Done.*, then shows:
 
@@ -32,15 +54,21 @@ It ends with the open-source note, the title and the credits.
 
 The Short stays under 60 seconds, because YouTube blocks a Short of over a minute if the music gets a copyright claim. To give its scenes time to be read, it keeps only copying, the viewer, zip files, Search, Compare and Synchronize. It plays those scenes at twice the pace of the long video (the `Pace` context in `Promo.tsx`).
 
-`youtube-description.txt` and `youtube-short-description.txt` hold a title and a description for each video, ready to paste into YouTube. The chapter times in the long one match the scenes. `youtube-thumbnail.jpg` (1920×1080) is the thumbnail, cut to 16:9 from `StartImage.png`, a frame of the opening title.
+`youtube-description.txt` and `youtube-short-description.txt` hold a title and a description for each music video, ready to paste into YouTube. The chapter times in the long one match the scenes. `youtube-thumbnail.jpg` (1920×1080) is the thumbnail, cut to 16:9 from `StartImage.png`, a frame of the opening title.
 
 ## Narration and subtitles
 
-`src/narration.json` holds the spoken lines, each starting on a beat of the song. Run this after changing it:
+`src/beta/narration.json` holds the lines for the beta video, with times in seconds. `src/narration.json` holds the music video's lines, each starting on a beat of the song. Run this after changing one of them:
 
 ```bash
 node scripts/make-srt.mjs
 ```
+
+```bash
+node scripts/make-srt.mjs src/narration.json
+```
+
+Without an argument it reads the beta lines.
 
 It writes `narration.srt`, which is ready to upload to YouTube as subtitles, and `narration.txt`, which has one numbered line per clip, for a text-to-speech tool. It warns about a line that is too long for the time before the next one.
 
@@ -80,7 +108,7 @@ npm run studio
 npm run render
 ```
 
-That renders both videos. `npm run render:landscape` and `npm run render:short` render one each. `remotion.config.ts` has Chrome draw the frames on the GPU (ANGLE). Without a usable GPU, remove that line.
+That renders both music videos. `npm run render:landscape` and `npm run render:short` render one each, and `npm run render:beta` and `npm run render:beta-short` the silent beta videos. `remotion.config.ts` has Chrome draw the frames on the GPU (ANGLE). Without a usable GPU, remove that line.
 
 To check a render without watching it, `python scripts/frames.py <video> <folder> <beat> …` saves one frame per beat and puts them on contact sheets.
 
@@ -90,19 +118,21 @@ Remotion is 4.0.547. Remotion has its own license: it's free for individuals and
 
 | Path | Contents |
 |---|---|
-| `src/Promo.tsx` | The scenes and the timeline, which is the place to change wording or timing. |
+| `src/beta/Beta.tsx` | The beta video's scenes and timeline, in seconds. |
+| `src/beta/narration.json` | Lines to read over the beta video, with their times. |
+| `src/Promo.tsx` | The music video's scenes and timeline, which is the place to change wording or timing. |
 | `src/parts.tsx` | Background, music visualizer, rising file and folder icons, app window with camera, captions and key caps. |
 | `src/tour.tsx` | The tour of the whole window, source and target, *careful with your files*, and the user-guide pages. |
 | `src/narration.json`, `src/narration.ts` | The spoken lines and their beats, and the voice clips' file names. |
 | `src/timing.ts` | Converts beats of the song to frames. |
 | `src/beat.json` | Tempo and first beat, written by `scripts/analyze-beat.mjs`. Run that script again if you change the music. |
 | `src/shots.json` | The pixel size of each screenshot. |
-| `public/app/` | Screenshots of the real app, version 0.0.15-alfa, and three pages of the user guide. |
+| `public/app/` | Screenshots of the real app, version 0.0.21-beta, and three pages of the user guide (pages 1, 15 and 37 of the PDF). |
 | `scripts/` | The scripts that made the demo folders and the screenshots. |
 
 ## About the screenshots
 
-They show a debug build of the app, version 0.0.15-alfa, in a 1440×960 window with the file lists at 11 pt. It is browsing demo folders at `P:\` (a `subst` drive). Dialogs and separate windows such as Search, the viewer, Compare and Synchronize are captured at their own size.
+They show a debug build of the app, version 0.0.21-beta, in a 1440×960 window with the file lists at 11 pt. It is browsing demo folders at `P:\` (a `subst` drive). Dialogs and separate windows such as Search, the viewer, Compare and Synchronize are captured at their own size.
 
 To retake them:
 
@@ -120,7 +150,7 @@ To retake them:
 3. Build the app with the version you want to show.
 
    ```powershell
-   dotnet build ..\KreatonCommander.slnx -p:BuildNumber=15
+   dotnet build ..\KreatonCommander.slnx -p:BuildNumber=21
    ```
 
 4. Start it with the demo layout. Run this with PowerShell 7.
@@ -136,13 +166,13 @@ To retake them:
    ```
 
    For one shot, drive the app with `scripts/shot.ps1` (keys) and `scripts/ui.ps1` (dialog fields).
-6. Convert the PNGs in `shots/` to `public/app/*.jpg`, and update `src/shots.json`.
+6. Convert the PNGs in `shots/` to `public/app/*.jpg`, and update `src/shots.json`. The three guide pages come from `../booklet/Guide to Kreaton Commander.pdf`, 991×1406.
 7. Restore your settings and run `subst P: /D`.
 
 The drive list was left out on purpose, because it shows the real drives of the PC it runs on.
 
 ## Credits
 
-- Music: Organized Flow, made with ElevenLabs
+- Music (music video only): Organized Flow, made with ElevenLabs
 - Font: Bricolage Grotesque (SIL Open Font License), through `@remotion/google-fonts`
 - App credits are the ones on the app's About card

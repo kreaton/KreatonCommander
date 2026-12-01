@@ -85,4 +85,15 @@ Shot -Keys "{ESC}" -Wait 900 -Out buttons.png -Mode main -NoFocus
 Shot -Keys "{TAB}{TAB}^{TAB}" -Wait 1200 -Out photos.png -NoFocus
 Shot -Keys "{HOME}{DOWN 4}{F3}" -Wait 2500 -Out viewer-image.png -Mode top -NoFocus
 Shot -Keys "{ESC}" -Wait 800 -NoFocus
+
+# A link dropped from a web browser: an Internet shortcut named after the page, with the cursor on it.
+# (The drop itself can't be captured, so the file is written the way the app writes it.)
+# The dash is made from its code, because Windows PowerShell reads this file as ANSI.
+Restart-App
+Shot -Keys "{TAB}{HOME}{DOWN 3}" -Wait 900 -Out link-before.png -Mode main -NoFocus
+$link = "P:\Projects\Website\Club events $([char]0x2013) Our club.url"
+[IO.File]::WriteAllText($link, "[InternetShortcut]`r`nURL=https://example.org/events`r`n")
+Shot -Keys "^r" -Wait 900 -NoFocus
+Shot -Keys "{HOME}{DOWN 3}" -Wait 700 -Out link-drop.png -Mode main -NoFocus
+Remove-Item -LiteralPath $link
 "done"

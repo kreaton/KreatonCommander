@@ -165,26 +165,27 @@ export const PARTS: Part[] = [
 export const TOUR_INTRO = 6;
 export const TOUR_STEP = 6;
 
-export const Tour = () => {
+/** `intro` and `step` are in frames; the music video uses its beats. */
+export const Tour = ({intro = beat(TOUR_INTRO), step = beat(TOUR_STEP)}: {intro?: number; step?: number}) => {
 	return (
 		<>
 			<Window>
 				{PARTS.map((p, i) => (
-					<Sequence key={p.title} from={beat(TOUR_INTRO + i * TOUR_STEP)} durationInFrames={i === PARTS.length - 1 ? undefined : beat(TOUR_STEP)} layout="none">
+					<Sequence key={p.title} from={intro + i * step} durationInFrames={i === PARTS.length - 1 ? undefined : step} layout="none">
 						<Spotlight from={i > 0 ? PARTS[i - 1].rect : undefined} to={p.rect} at={0} color={ACCENT.amber} />
 					</Sequence>
 				))}
 				{PARTS.map((p, i) => (
-					<Badge key={p.title} n={i + 1} x={p.dot[0]} y={p.dot[1]} delay={beat(TOUR_INTRO + i * TOUR_STEP)} />
+					<Badge key={p.title} n={i + 1} x={p.dot[0]} y={p.dot[1]} delay={intro + i * step} />
 				))}
 			</Window>
-			<Sequence durationInFrames={beat(TOUR_INTRO)} layout="none">
+			<Sequence durationInFrames={intro} layout="none">
 				<Side kicker="The whole window" title="Everything on one screen">
 					<Words text="Two panels, and around them nine parts. Here they are, one at a time." delay={12} step={1} />
 				</Side>
 			</Sequence>
 			{PARTS.map((p, i) => (
-				<Sequence key={p.title} from={beat(TOUR_INTRO + i * TOUR_STEP)} durationInFrames={beat(TOUR_STEP)} layout="none">
+				<Sequence key={p.title} from={intro + i * step} durationInFrames={step} layout="none">
 					<Side number={i + 1} title={p.title}>
 						<Words text={p.text} delay={6} step={1} />
 					</Side>
@@ -259,11 +260,10 @@ const Arrow = ({delay}: {delay: number}) => {
 	);
 };
 
-export const SourceTarget = () => {
+/** `second` and `third` are the frames where the target and then the arrow come in. */
+export const SourceTarget = ({second = beat(10), third = beat(20)}: {second?: number; third?: number}) => {
 	const frame = useCurrentFrame();
 	const {fps} = useVideoConfig();
-	const second = beat(10);
-	const third = beat(20);
 	const both = frame >= third;
 	return (
 		<>
@@ -341,7 +341,8 @@ const SafeRow = ({icon, text, delay}: {icon: string; text: string; delay: number
 	);
 };
 
-export const Careful = () => (
+/** `start` and `gap` (frames) place the rows. */
+export const Careful = ({start = beat(3), gap = beat(2.6)}: {start?: number; gap?: number}) => (
 	<AbsoluteFill style={{justifyContent: 'center', paddingLeft: 200, paddingBottom: 110, fontFamily}}>
 		<div style={{fontSize: 30, fontWeight: 800, letterSpacing: 6, textTransform: 'uppercase', color: '#d8dae6', marginBottom: 14}}>
 			<Words text="Built to be careful" step={3} />
@@ -350,7 +351,7 @@ export const Careful = () => (
 			<Words text="Your files are safe here" delay={4} step={3} />
 		</div>
 		{SAFE.map(([icon, text], i) => (
-			<SafeRow key={text} icon={icon} text={text} delay={beat(3) + i * beat(2.6)} />
+			<SafeRow key={text} icon={icon} text={text} delay={start + i * gap} />
 		))}
 	</AbsoluteFill>
 );
@@ -381,11 +382,11 @@ const Page = ({name, x, y, rotate, delay, width = 440}: {name: 'booklet-cover' |
 	);
 };
 
-export const Guide = ({children}: {children?: ReactNode}) => (
+export const Guide = ({children, gap = beat(2)}: {children?: ReactNode; gap?: number}) => (
 	<>
 		{children}
-		<Page name="booklet-overview" x={1300} y={150} rotate={7} delay={beat(4)} />
-		<Page name="booklet-f12" x={1080} y={180} rotate={-3} delay={beat(2)} />
+		<Page name="booklet-overview" x={1300} y={150} rotate={7} delay={gap * 2} />
+		<Page name="booklet-f12" x={1080} y={180} rotate={-3} delay={gap} />
 		<Page name="booklet-cover" x={820} y={130} rotate={-9} delay={0} width={470} />
 	</>
 );

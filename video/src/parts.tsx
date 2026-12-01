@@ -1,6 +1,6 @@
 import {loadFont} from '@remotion/google-fonts/BricolageGrotesque';
 import {useAudioData, visualizeAudio} from '@remotion/media-utils';
-import {type CSSProperties, type ReactNode, useContext} from 'react';
+import {createContext, type CSSProperties, type ReactNode, useContext} from 'react';
 import {AbsoluteFill, Img, Internals, interpolate, interpolateColors, random, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import shots from './shots.json';
 import {b, beatPulse} from './timing';
@@ -63,14 +63,22 @@ export const useIsPhone = () => {
 	return height > width;
 };
 
+/**
+ * A video without music gives its own colour track, in frames, and the background then doesn't pulse on a beat.
+ * Without it, the colour track of the music video is used, in beats of the song.
+ */
+export const SilentTrack = createContext<[number, string][] | null>(null);
+
 export const useAccent = () => {
-	// The colour track is in beats of the song, so it needs the frame of the whole video, not of the current scene.
+	// The colour track is for the whole video, so it needs the frame of the whole video, not of the current scene.
 	const sequence = useContext(Internals.SequenceContext);
 	const frame = useCurrentFrame() + (sequence ? sequence.cumulatedFrom + sequence.relativeFrom : 0);
-	const track = useIsPhone() ? PHONE_COLOR_TRACK : COLOR_TRACK;
+	const silent = useContext(SilentTrack);
+	const phone = useIsPhone();
+	const track: [number, string][] = silent ?? (phone ? PHONE_COLOR_TRACK : COLOR_TRACK).map(([beat, color]) => [b(beat), color]);
 	return interpolateColors(
 		frame,
-		track.flatMap(([beat], i) => (i === 0 ? [b(beat)] : [b(beat) - 8, b(beat)])),
+		track.flatMap(([at], i) => (i === 0 ? [at] : [at - 8, at])),
 		track.flatMap(([, color], i) => (i === 0 ? [color] : [track[i - 1][1], color])),
 	);
 };
@@ -79,7 +87,7 @@ export const useAccent = () => {
 export const Stage = () => {
 	const frame = useCurrentFrame();
 	const accent = useAccent();
-	const pulse = beatPulse(frame);
+	const pulse = useContext(SilentTrack) ? 0 : beatPulse(frame);
 	return (
 		<AbsoluteFill style={{background: '#0a0c14', overflow: 'hidden'}}>
 			<div

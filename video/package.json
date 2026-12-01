@@ -5,7 +5,9 @@
     "studio": "remotion studio",
     "render": "npm run render:landscape && npm run render:short",
     "render:landscape": "remotion render Promo out/kreatoncommander-promo-4k.mp4 --scale=2",
-    "render:short": "remotion render PromoShort out/kreatoncommander-short-4k.mp4 --scale=2"
+    "render:short": "remotion render PromoShort out/kreatoncommander-short-4k.mp4 --scale=2",
+    "render:beta": "remotion render Beta out/kreatoncommander-beta-4k.mp4 --scale=2 --muted",
+    "render:beta-short": "remotion render BetaShort out/kreatoncommander-beta-short-4k.mp4 --scale=2 --muted"
   },
   "dependencies": {
     "@remotion/cli": "4.0.547",
