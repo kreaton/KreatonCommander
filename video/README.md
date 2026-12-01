@@ -4,7 +4,7 @@ Two introductions to Kreaton Commander, made with [Remotion](https://www.remotio
 
 | Composition | Format | Length | File |
 |---|---|---|---|
-| `Promo` | Landscape, 3840×2160 | 358 s | `out/kreatoncommander-promo-4k.mp4` (the 127 s first version is on YouTube at https://youtu.be/u2ouOSCWL3I) |
+| `Promo` | Landscape, 3840×2160 | 358 s | `out/kreatoncommander-promo-4k.mp4`, on YouTube at https://youtu.be/DjgbKSL25FI |
 | `PromoShort` | Portrait, 2160×3840, for YouTube Shorts | 58 s | `out/kreatoncommander-short-4k.mp4` |
 
 The landscape video is cut to the music: every cut lands on a beat of the song (117.5 BPM), and it ends with the song, just under six minutes in. Most scenes are 24 to 32 beats long. It opens with the name and *Find. Copy. Done.*, then shows:
