@@ -1080,10 +1080,17 @@ public partial class FilePanel : UserControl
     /// <summary>
     /// Between panels: copy (Shift = move). From outside the app: open the dropped folder
     /// (or the folder of a dropped file); hold Ctrl to copy or Shift to move it here instead.
+    /// A web address from a browser becomes an Internet shortcut (.url) in this folder, or in the folder row it's dropped on.
     /// </summary>
     private DragDropEffects DropEffect(DragEventArgs e, out string? targetFolder)
     {
         targetFolder = null;
+        if (WebLink.IsPresent(e.Data))
+        {
+            if (InArchive) return DragDropEffects.None;
+            targetFolder = ItemFromSource(e.OriginalSource) is { IsDirectory: true } folder ? folder.FullPath : CurrentPath;
+            return (e.AllowedEffects & DragDropEffects.Copy) != 0 ? DragDropEffects.Copy : e.AllowedEffects & DragDropEffects.Link;
+        }
         if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return DragDropEffects.None;
         bool shift = e.KeyStates.HasFlag(DragDropKeyStates.ShiftKey);
         bool ctrl = e.KeyStates.HasFlag(DragDropKeyStates.ControlKey);
@@ -1114,6 +1121,11 @@ public partial class FilePanel : UserControl
         // We perform moves ourselves; never report Move back, or Explorer (as the source) could delete the
         // originals before our copy has run.
         e.Effects = effect == DragDropEffects.Move ? DragDropEffects.Copy : effect;
+        if (effect != DragDropEffects.None && target != null && WebLink.TryGet(e.Data, out var url, out var title) && !e.Data.GetDataPresent(DataFormats.FileDrop))
+        {
+            SaveWebLink(target, url, title);
+            return;
+        }
         if (effect == DragDropEffects.None || e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } files)
             return;
 
@@ -1129,5 +1141,23 @@ public partial class FilePanel : UserControl
         var move = effect == DragDropEffects.Move;
         // Let the drag source's DoDragDrop return before the (modal-ish) copy starts.
         Dispatcher.BeginInvoke(() => FilesDropped?.Invoke(this, new FilesDroppedEventArgs(files, target, move)));
+    }
+
+    /// <summary>Saves the dropped web address as "Page title.url" and puts the cursor on it.</summary>
+    private void SaveWebLink(string folder, string url, string? title)
+    {
+        Window.GetWindow(this)?.Activate();
+        try
+        {
+            var path = WebLink.Save(folder, url, title);
+            _ = string.Equals(folder, CurrentPath, StringComparison.OrdinalIgnoreCase)
+                ? NavigateAsync(folder, Path.GetFileName(path), focus: true)
+                : RefreshAsync(focus: true);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(Window.GetWindow(this), $"Could not save the link in {folder}.\n\n{ex.Message}", "Kreaton Commander",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 }
