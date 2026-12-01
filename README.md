@@ -29,7 +29,7 @@ Open the **[releases page](https://github.com/kreaton/KreatonCommander/releases)
 
 The installer isn't code-signed, so Windows may warn you about it. To continue, choose **More info → Run anyway**.
 
-The app checks for a newer version when it starts and every hour while it runs, and downloads it in the background. When one is ready, the version at the bottom right of the window says **Update … ready – restart**: click it to restart with the new version now, or carry on and it's installed when you close the app. To update right away, click the ⓘ button (or **Help → Check for updates**). While the app is in alfa, it updates to newer pre-releases. To remove the app, use **Settings → Apps → Installed apps** in Windows.
+Each time the app starts, it checks for a newer version and downloads it in the background, then asks whether to install it. **Yes** restarts it with the new version, keeping your tabs and settings. With **No**, nothing is installed, and the version at the bottom right says **Update … ready – install** until you click it. To update right away, click the ⓘ button (or **Help → Check for updates**). While the app is in alfa, it updates to newer pre-releases. To remove the app, use **Settings → Apps → Installed apps** in Windows.
 
 New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20to%20Kreaton%20Commander.pdf)** (PDF booklet) takes you from the first start to advanced use.
 

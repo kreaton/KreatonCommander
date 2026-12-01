@@ -78,7 +78,6 @@ public partial class MainWindow : Window
         VersionStatus.Text = "v" + BuildInfo.Version;
         VersionStatus.ToolTip = BuildInfo.Display;
         BackgroundUpdate.UpdateReady += v => Dispatcher.BeginInvoke(() => ShowUpdateReady(v));
-        if (BackgroundUpdate.ReadyVersion is string ready) ShowUpdateReady(ready);
         ShowHiddenMenu.IsChecked = _settings.ShowHidden;
         foreach (var p in new[] { LeftPanel, RightPanel })
         {
@@ -103,6 +102,7 @@ public partial class MainWindow : Window
             await RightPanel.InitTabsAsync(StartTabs(_settings.RightTabs, _settings.RightPath), _settings.RightActiveTab);
             SetActive(LeftPanel);
             LeftPanel.FocusList();
+            if (BackgroundUpdate.ReadyVersion is string ready) ShowUpdateReady(ready);
         };
     }
 
@@ -930,28 +930,39 @@ public partial class MainWindow : Window
 
     private void VersionStatus_Click(object sender, MouseButtonEventArgs e)
     {
-        if (BackgroundUpdate.ReadyVersion is not string version)
-        {
-            Execute("About");
-            return;
-        }
+        if (BackgroundUpdate.ReadyVersion is string version) ConfirmUpdate(version);
+        else Execute("About");
+    }
+
+    private bool _updateAsked;
+
+    /// <summary>
+    /// A new version has been downloaded: the version at the bottom right turns into a notice, and the app asks
+    /// once whether to install it now. Nothing is installed without a yes; the notice stays clickable.
+    /// </summary>
+    private void ShowUpdateReady(string version)
+    {
+        VersionStatus.Text = $"Update {version} ready – install";
+        VersionStatus.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2F, 0x55, 0xD4));
+        VersionStatus.FontWeight = FontWeights.SemiBold;
+        VersionStatus.ToolTip = $"{BuildInfo.Display}\nVersion {version} is downloaded. Click to install it and restart.";
+
+        // Ask once, when the window is up and no other dialog is open (otherwise the notice is enough)
+        if (_updateAsked || !IsLoaded || System.Windows.Interop.ComponentDispatcher.IsThreadModal) return;
+        _updateAsked = true;
+        ConfirmUpdate(version);
+    }
+
+    private void ConfirmUpdate(string version)
+    {
         var answer = MessageBox.Show(this,
-            $"Version {version} has been downloaded.\n\nRestart now to update? Your tabs and settings are kept. " +
-            "If you choose No, it is installed when you close the app.",
+            $"A new version of Kreaton Commander ({version}) has been downloaded.\n\n" +
+            "Install it now? The app restarts, and your tabs and settings are kept.\n\n" +
+            "If you choose No, you can install it later by clicking the notice at the bottom right.",
             "Update ready", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes) return;
         Window_Closing(this, new CancelEventArgs()); // save tabs and window position first
         BackgroundUpdate.RestartNow();
-    }
-
-    /// <summary>The version at the bottom right turns into a notice once a new version is downloaded.</summary>
-    private void ShowUpdateReady(string version)
-    {
-        VersionStatus.Text = $"Update {version} ready – restart";
-        VersionStatus.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2F, 0x55, 0xD4));
-        VersionStatus.FontWeight = FontWeights.SemiBold;
-        VersionStatus.ToolTip = $"{BuildInfo.Display}\nVersion {version} is downloaded. Click to restart and update now; " +
-                                "otherwise it is installed when you close the app.";
     }
 
     private async Task CheckForUpdatesAsync(Window owner)

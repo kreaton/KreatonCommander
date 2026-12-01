@@ -11,14 +11,13 @@ internal static class Program
         // and may exit the process. Don't swallow exceptions here.
         VelopackApp.Build()
             .OnBeforeUninstallFastCallback(_ => { try { Services.Startup.Set(false); } catch { } })
+            .SetAutoApplyOnStartup(false) // a downloaded update is only installed when the user says yes
             .Run();
 
-        // Check GitHub for a newer version in the background; it installs after the app closes.
+        // Check GitHub for a newer version in the background; the main window asks before installing it.
         BackgroundUpdate.Start(BuildInfo.RepoUrl, prerelease: BuildInfo.IsPreRelease);
 
         var app = new App();
         app.Run(new MainWindow());
-
-        BackgroundUpdate.ApplyOnExit();
     }
 }
