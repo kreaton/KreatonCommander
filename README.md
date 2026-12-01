@@ -44,7 +44,7 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 - **Zip files open like folders** (.zip, .jar, .nupkg, .vsix), read-only: view, copy out and drag out.
 - **Pack** (Alt+F5) puts the marked files and folders into a new .zip, keeping the folders' structure, or a single file into a .gz. You choose the name, whether it goes in the other panel or this one, and the compression. It uses .NET's own compression, so nothing extra is installed.
 - **Filter:** Ctrl+F shows only the files and folders whose name contains what you type.
-- **Most used folders:** Ctrl+D lists the 16 folders you use most, with keys 1–9, 0 and A–F. Pin a folder to keep it in place, or drag it to a new position, which pins it there. Click the pin again to unpin it.
+- **Most used folders:** Ctrl+D lists the 16 folders you use most, with keys 1–9, 0 and A–F. Pin a folder to keep it in place, or drag it to a new position, which pins it there. Click the pin again to unpin it. Each time the app starts, the list begins afresh: only the pinned folders are kept.
 
 ### Viewing, comparing and synchronizing
 
@@ -60,7 +60,7 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 
 ### Command line and settings
 
-- **Command line** at the bottom, run by PowerShell by default. The note to its right shows which program runs it; click it to change it. Its dropdown, or Up/Down, has the last 10 commands, and `cd path` changes the panel's folder.
+- **Command line** at the bottom, run by PowerShell by default. The note to its right shows which program runs it; click it to change it. Its dropdown, or Up/Down, has the last 10 commands, and `cd path` changes the panel's folder. **Ctrl+L** puts the cursor in it and Esc goes back to the panel. Ctrl+Enter adds the names of the marked files (or the one under the cursor) and Ctrl+Shift+Enter their full paths. You can also drop files on it from a panel or Explorer, or copy files (Ctrl+C) and paste them into it, which adds their full paths.
 - **Settings** (Commands → Settings): the command-line program and its arguments, the F4 editor, hidden files, the file lists' font, size and line spacing (Segoe UI 9 pt by default, with a preview), and **Start with Windows**, which opens Kreaton Commander when you sign in. Uninstalling removes it again.
 
 ## Keyboard shortcuts
@@ -92,8 +92,14 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 | Share this folder on the network | Ctrl+Shift+H |
 | Show hidden files / refresh | Ctrl+H / Ctrl+R |
 | Properties | Alt+Enter |
+| Go to the command line | Ctrl+L |
+| File name / full path to the command line | Ctrl+Enter / Ctrl+Shift+Enter |
+| Find a command, run it or put it on a button | F12 |
+| The eight buttons at the bottom | Alt+1 … Alt+8 |
 
 Press **F1** in the app for the full list, including the viewer's keys. It opens in its own window that can stay beside the app, and **Open in browser** turns it into a page you can keep in a tab, print or save as PDF. Everything is also in the menus.
+
+**Help → Shortcuts** (F12) lists every command in the menus. Type part of a key or a name to find one, such as `ctrl+s` or `copy`. Press Enter to run it, or put it on one of the eight buttons at the bottom of the window; each has a blue number from 1 to 8, and Alt+1 to Alt+8 click them. **Reset** puts the standard eight back.
 
 ## Good to know
 

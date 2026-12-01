@@ -44,6 +44,11 @@ public sealed class AppSettings
     /// <summary>Arguments; {0} is replaced by the typed command. Inside "{0}" quotes are escaped.</summary>
     public string CommandArguments { get; set; } = "-NoExit -Command \"{0}\"";
 
+    /// <summary>The menu commands (their Tags) on the eight buttons at the bottom, 1 to 8.</summary>
+    public string[]? Buttons { get; set; }
+
+    public static readonly string[] DefaultButtons = ["View", "Edit", "Copy", "Move", "NewFolder", "Delete", "Search", "Exit"];
+
     public List<FolderVisit> FolderVisits { get; set; } = [];
     public List<PinnedFolder> PinnedFolders { get; set; } = [];
 

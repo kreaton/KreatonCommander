@@ -86,8 +86,11 @@ public static partial class Shortcuts
             S("Ctrl+.", "Other panel to this folder"),
             S("Ctrl+E", "Open this folder in Explorer"),
             S("Ctrl+Shift+T", "Terminal in this folder"),
-            S("Ctrl+Enter", "File name to the command line"),
+            S("Ctrl+L", "Go to the command line (Esc goes back)"),
+            S("Ctrl+Enter / Ctrl+Shift+Enter", "File name / full path to the command line (also: drop files on it, or paste copied files)"),
             S("F1", "This list"),
+            S("F12", "Find a menu command by key or name: run it, or put it on a button"),
+            S("Alt+1–8", "Click button 1 to 8 at the bottom"),
         ]),
         new("Network", null,
         [
@@ -95,7 +98,7 @@ public static partial class Shortcuts
             S("Ctrl+Shift+D", "Disconnect a network drive"),
             S("Ctrl+Shift+H", "Share this folder on the network"),
         ]),
-        new("Most used folders (Ctrl+D)", "Drag a folder to a new place to pin it there; click its pin to unpin.",
+        new("Most used folders (Ctrl+D)", "Drag a folder to a new place to pin it there; click its pin to unpin. Unpinned folders are cleared each time the app starts.",
         [
             S("1–9 / 0 / A–F", "Open folder 1 to 16"),
             S("Space", "Pin or unpin"),
