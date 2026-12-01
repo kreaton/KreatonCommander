@@ -63,7 +63,7 @@
 
         <StackPanel Margin="26,18,26,20">
             <TextBlock TextWrapping="Wrap" Foreground="#1F2430"
-                       Text="A two-panel file manager in the Norton and Total Commander tradition: copy and move between panels, view files, search names and contents, and browse zip files."/>
+                       Text="A two-panel file manager: copy and move between panels, view files, search names and contents, and browse zip files."/>
 
             <Border x:Name="PreReleaseNote" Margin="0,14,0,0" Padding="12,8" Background="#FFF4D6"
                     BorderBrush="#F2B21B" BorderThickness="4,0,0,0" CornerRadius="4">
