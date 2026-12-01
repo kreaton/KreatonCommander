@@ -40,4 +40,4 @@ Purely AI-generated material may not be protected by copyright in some jurisdict
 
 ## Trademarks
 
-Microsoft, Windows, .NET, Microsoft Edge, WebView2 and other Microsoft product names are trademarks of the Microsoft group of companies. Total Commander is a trademark of Ghisler Software GmbH. All other product names, logos and brands mentioned in this repository, including Norton Commander, are the property of their respective owners. They are used only to identify the services and tools this project works with, and their use does not imply endorsement.
+Microsoft, Windows, .NET, Microsoft Edge, WebView2 and other Microsoft product names are trademarks of the Microsoft group of companies. All other product names, logos and brands mentioned in this repository are the property of their respective owners. They are used only to identify the services and tools this project works with, and their use does not imply endorsement.
