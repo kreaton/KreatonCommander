@@ -35,7 +35,7 @@ The path bar. Blue means active.
 The files. Marked ones turn red.
 
 10
-00:00:31,358 --> 00:00:34,271
+00:00:31,485 --> 00:00:34,271
 The status line counts what is marked.
 
 11

@@ -1,7 +1,7 @@
 import {createContext, useContext, type ReactNode} from 'react';
-import {AbsoluteFill, getStaticFiles, Html5Audio, Img, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Html5Audio, Img, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {ACCENT, Caption, Combo, Files, Flip, fontFamily, Key, KeyRow, PressKey, Shot, Stage, useAccent, useIsPhone, Visualizer, WHOLE, Words} from './parts';
-import {NARRATION, voiceFile} from './narration';
+import type {VoiceLine} from './narration';
 import {b, beatPulse, SHORT_FRAMES, TOTAL_FRAMES} from './timing';
 import {Careful, Guide, SourceTarget, Tour} from './tour';
 
@@ -472,35 +472,32 @@ const Credits = () => {
 const musicVolume = (end: number, fadeFrom: number) => (frame: number) =>
 	Math.min(interpolate(frame, [0, 6], [0, 1], {extrapolateRight: 'clamp'}), interpolate(frame, [fadeFrom, end - 4], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}));
 
-/** The spoken lines whose clip is in public/voice; none until the clips are made. */
-const voiced = () => {
-	const files = new Set(getStaticFiles().map((f) => f.name));
-	return NARRATION.map((line, i) => ({...line, file: voiceFile(i), words: line.text.split(/\s+/).length})).filter((line) => files.has(line.file));
-};
-
-/** The music under a voice: down to a third while a line is spoken (about 2.6 words a second). */
-const duck = (lines: ReturnType<typeof voiced>) => (frame: number) => {
+/** The music under the voice: down to an eighth while a clip plays, back up in the pause after it. */
+const duck = (lines: VoiceLine[]) => (frame: number) => {
 	let level = 1;
 	for (const line of lines) {
 		const start = b(line.beat);
-		const end = start + Math.round((line.words / 2.6 + 0.6) * 30);
-		level = Math.min(level, interpolate(frame, [start - 8, start, end, end + 12], [1, 0.32, 0.32, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}));
+		const end = start + Math.round(line.seconds * 30);
+		level = Math.min(level, interpolate(frame, [start - 8, start, end, end + 15], [1, 0.12, 0.12, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}));
 	}
 	return level;
 };
 
-const Voice = ({lines}: {lines: ReturnType<typeof voiced>}) => (
+/** The ElevenLabs clips are about 10 dB quieter than the song, so the voice is raised to sit clearly above the music. */
+const VOICE_VOLUME = 1.8;
+
+const Voice = ({lines}: {lines: VoiceLine[]}) => (
 	<>
 		{lines.map((line) => (
-			<Sequence key={line.file} from={b(line.beat)} layout="none">
-				<Html5Audio src={staticFile(line.file)} />
+			<Sequence key={line.file} from={b(line.beat)} durationInFrames={Math.ceil(line.seconds * 30) + 2} layout="none">
+				<Html5Audio src={staticFile(line.file)} volume={VOICE_VOLUME} />
 			</Sequence>
 		))}
 	</>
 );
 
-export const Promo = () => {
-	const lines = voiced();
+/** `voice` is filled by calculateMetadata in Root.tsx with the clips found in public/voice. */
+export const Promo = ({voice: lines}: {voice: VoiceLine[]}) => {
 	const music = musicVolume(TOTAL_FRAMES, b(688));
 	const under = duck(lines);
 	return (

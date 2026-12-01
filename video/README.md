@@ -60,7 +60,7 @@ Or give the key on the command line:
 dotnet run --project tools/NarrationVoice -- --key <your key> --voice lily
 ```
 
-The voice is `lily` (the default), `sarah` or `rachel`, or any ElevenLabs voice ID. `--in narration.srt` reads the SRT file instead. Clips that are already there are skipped. `--only 4,7-9` remakes just those lines, and `--force` remakes all of them. `--dry-run` lists what it would send, without calling the API. Each request includes the lines before and after, so the tone stays the same from clip to clip. Each clip starts on its line's beat, and the music is turned down under it. Without clips, the video is music only.
+The voice is `lily` (the default), `sarah` or `rachel`, or any ElevenLabs voice ID. `--in narration.srt` reads the SRT file instead. Clips that are already there are skipped. `--only 4,7-9` remakes just those lines, and `--force` remakes all of them. `--dry-run` lists what it would send, without calling the API. Each request includes the lines before and after, so the tone stays the same from clip to clip. Each clip starts on its line's beat. The voice is raised (`VOICE_VOLUME` in `src/Promo.tsx`) and the music is turned down to an eighth for as long as the clip plays (its length is read when the render starts, in `calculateMetadata` in `src/Root.tsx`). Without clips, the video is music only. The clips stay out of the repository, like the music; after changing a line's wording, make that clip again with `--only`.
 
 ## Setup
 

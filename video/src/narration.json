@@ -8,7 +8,7 @@
 	{"beat": 42.5, "text": "The drive list, with the free space."},
 	{"beat": 48.5, "text": "The path bar. Blue means active."},
 	{"beat": 54.5, "text": "The files. Marked ones turn red."},
-	{"beat": 60.5, "text": "The status line counts what is marked."},
+	{"beat": 60.75, "text": "The status line counts what is marked."},
 	{"beat": 66.5, "text": "The command line runs in this folder."},
 	{"beat": 72.5, "text": "Eight buttons. You choose what they do."},
 	{"beat": 78.5, "text": "And the version, with updates."},
