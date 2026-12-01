@@ -30,6 +30,8 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _driveTimer;
     private FilePanel _active;
     private SearchWindow? _search;
+    private readonly List<MenuCommand> _commands;
+    private readonly string[] _buttons;
 
     // Pre-release builds (0.0.1-alfa) follow GitHub pre-releases; stable builds only stable releases.
     private readonly UpdateManager _updateManager =
@@ -40,6 +42,16 @@ public partial class MainWindow : Window
         InitializeComponent();
         _settings = AppSettings.Load();
         _active = LeftPanel;
+
+        // Most used folders start each run afresh; only the pinned ones are kept
+        Hotlist.ClearUnpinned(_settings);
+
+        _commands = MenuCommand.FromMenu(MainMenu);
+        _buttons = new string[8];
+        for (int i = 0; i < _buttons.Length; i++)
+            _buttons[i] = _settings.Buttons is { } saved && i < saved.Length && _commands.Any(c => c.Tag == saved[i])
+                ? saved[i] : AppSettings.DefaultButtons[i];
+        UpdateButtons();
 
         Width = _settings.Width;
         Height = _settings.Height;
@@ -151,6 +163,7 @@ public partial class MainWindow : Window
         string? cmd = (key, mods) switch
         {
             (Key.F1, none) => "Help",
+            (Key.F12, none) => "CommandList",
             (Key.F3, none) => "View",
             (Key.F4, none) => "Edit",
             (Key.F5, none) => "Copy",
@@ -189,9 +202,14 @@ public partial class MainWindow : Window
             (Key.X, ModifierKeys.Control) when !inText => "ClipCut",
             (Key.V, ModifierKeys.Control) when !inText => "ClipPaste",
             (Key.Enter, ModifierKeys.Control) when !inText => "NameToCmd",
+            (Key.Enter, ctrlShift) when !inText => "PathToCmd",
+            (Key.L, ModifierKeys.Control) => "FocusCmd",
             (Key.Enter, ModifierKeys.Alt) when !inText => "Properties",
             _ => null
         };
+        // Alt+1 to Alt+8 click the buttons at the bottom
+        if (cmd == null && mods == ModifierKeys.Alt && CommandListWindow.SlotFor(key) is int slot)
+            cmd = _buttons[slot];
         if (cmd == null) return;
         e.Handled = true;
         Execute(cmd);
@@ -232,7 +250,9 @@ public partial class MainWindow : Window
             case "ClipCopy": ClipboardSet(cut: false); break;
             case "ClipCut": ClipboardSet(cut: true); break;
             case "ClipPaste": await PasteAsync(); break;
-            case "NameToCmd": NameToCommandLine(); break;
+            case "NameToCmd": NameToCommandLine(fullPath: false); break;
+            case "PathToCmd": NameToCommandLine(fullPath: true); break;
+            case "FocusCmd": FocusCommandLine(); break;
             case "Properties":
                 if (_active.CurrentItem is { IsArchiveEntry: false } it) Native.ShowProperties(it.FullPath);
                 break;
@@ -248,6 +268,7 @@ public partial class MainWindow : Window
             case "NetDisconnect": await NetworkDialogAsync(connect: false); break;
             case "NetShare": ShareFolder(); break;
             case "Help": ShowShortcuts(); break;
+            case "CommandList": ShowCommandList(); break;
             case "About": ShowAbout(); break;
             case "Update": await CheckForUpdatesAsync(this); break;
             case "Exit": Close(); break;
@@ -728,11 +749,63 @@ public partial class MainWindow : Window
         await RightPanel.NavigateAsync(l, focus: _active == RightPanel);
     }
 
-    private void NameToCommandLine()
+    /// <summary>Ctrl+Enter / Ctrl+Shift+Enter: the names or full paths of the marked files (or the one under the cursor).</summary>
+    private void NameToCommandLine(bool fullPath)
     {
-        if (_active.CurrentItem is not { IsParent: false } it) return;
-        var name = it.Name.Contains(' ') ? $"\"{it.Name}\"" : it.Name;
-        CmdBox.Text = (CmdBox.Text.Length > 0 && !CmdBox.Text.EndsWith(' ') ? CmdBox.Text + " " : CmdBox.Text) + name + " ";
+        var items = _active.GetSelectedOrCurrent().Where(i => !i.IsParent).ToList();
+        if (items.Count == 0) return;
+        InsertIntoCommandLine(items.Select(i => fullPath ? i.FullPath : i.Name), focus: false);
+    }
+
+    private TextBox? CmdTextBox => CmdBox.Template?.FindName("PART_EditableTextBox", CmdBox) as TextBox;
+
+    /// <summary>Ctrl+L: the cursor to the end of the command line.</summary>
+    private void FocusCommandLine()
+    {
+        CmdBox.Focus();
+        if (CmdTextBox is { } box)
+        {
+            box.Focus();
+            box.CaretIndex = box.Text.Length;
+        }
+    }
+
+    /// <summary>
+    /// Adds names or paths at the command line's cursor (at the end when it isn't in the box),
+    /// quoted when they have spaces and with a space on each side.
+    /// </summary>
+    private void InsertIntoCommandLine(IEnumerable<string> names, bool focus)
+    {
+        var text = string.Join(" ", names.Select(n => n.Contains(' ') ? $"\"{n}\"" : n));
+        if (text.Length == 0) return;
+        var box = CmdTextBox;
+        var current = CmdBox.Text;
+        int at = box != null && box.IsKeyboardFocusWithin ? box.CaretIndex : current.Length;
+        if (at > 0 && current[at - 1] != ' ') text = " " + text;
+        if (at >= current.Length || current[at] != ' ') text += " ";
+        CmdBox.Text = current.Insert(at, text);
+        if (focus) FocusCommandLine();
+        if (box != null) box.CaretIndex = at + text.Length;
+    }
+
+    private static string[]? DroppedFiles(DragEventArgs e) =>
+        e.Data.GetDataPresent(DataFormats.FileDrop) ? e.Data.GetData(DataFormats.FileDrop) as string[] : null;
+
+    private void CmdBox_DragOver(object sender, DragEventArgs e)
+    {
+        if (DroppedFiles(e) is not { Length: > 0 }) return; // text drags keep the text box's own handling
+        e.Effects = DragDropEffects.Copy & e.AllowedEffects;
+        if (e.Effects == DragDropEffects.None) e.Effects = DragDropEffects.Link & e.AllowedEffects;
+        e.Handled = true;
+    }
+
+    /// <summary>Files dropped on the command line (from a panel or Explorer) go in as full paths; nothing is copied.</summary>
+    private void CmdBox_Drop(object sender, DragEventArgs e)
+    {
+        if (DroppedFiles(e) is not { Length: > 0 } files) return;
+        e.Handled = true;
+        e.Effects = DragDropEffects.Copy & e.AllowedEffects; // tells the source nothing moved
+        InsertIntoCommandLine(files, focus: true);
     }
 
     private const int CommandHistorySize = 10;
@@ -774,6 +847,13 @@ public partial class MainWindow : Window
 
     private void CmdBox_KeyDown(object sender, KeyEventArgs e)
     {
+        // Ctrl+V with files on the clipboard (copied in a panel or in Explorer): their full paths
+        if (e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && Clipboard.ContainsFileDropList())
+        {
+            InsertIntoCommandLine(Clipboard.GetFileDropList().Cast<string>(), focus: true);
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Escape)
         {
             if (CmdBox.IsDropDownOpen)
@@ -896,6 +976,59 @@ public partial class MainWindow : Window
         _shortcuts = new ShortcutsWindow { Owner = this };
         _shortcuts.Closed += (_, _) => { _shortcuts = null; Activate(); };
         _shortcuts.Show();
+    }
+
+    /// <summary>F12: find a menu command by key or name, run it, or put it on a button.</summary>
+    private void ShowCommandList()
+    {
+        var list = new CommandListWindow(_commands, _buttons, () =>
+        {
+            _settings.Buttons = [.. _buttons];
+            UpdateButtons();
+        }) { Owner = this };
+        list.ShowDialog();
+        _active.FocusList();
+        if (list.RunCommand is string cmd) Execute(cmd);
+    }
+
+    /// <summary>Draws the eight buttons at the bottom: a blue numbered dot at the top left, then key and name.</summary>
+    private void UpdateButtons()
+    {
+        ButtonBar.Children.Clear();
+        for (int i = 0; i < _buttons.Length; i++)
+        {
+            var c = _commands.FirstOrDefault(c => c.Tag == _buttons[i]);
+            var dot = CommandListWindow.Dot(i + 1);
+            dot.Margin = new Thickness(2, 2, 0, 0);
+            dot.HorizontalAlignment = HorizontalAlignment.Left;
+            dot.VerticalAlignment = VerticalAlignment.Top;
+            dot.ToolTip = null;
+
+            // Two lines: the command's name, and its key a little smaller below
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(20, 3, 6, 3) };
+            text.Children.Add(new TextBlock
+            {
+                Text = c?.Name ?? "", TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center,
+            });
+            if (c?.MainKey.Length > 0)
+                text.Children.Add(new TextBlock
+                {
+                    Text = c.MainKey, FontSize = 11, Foreground = System.Windows.Media.Brushes.DimGray,
+                    TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center,
+                });
+            var content = new Grid();
+            content.Children.Add(text);
+            content.Children.Add(dot);
+
+            var button = new Button
+            {
+                Content = content, Tag = _buttons[i],
+                ToolTip = $"{c?.Name} ({(c?.Keys.Length > 0 ? c.Keys + ", " : "")}Alt+{i + 1})" +
+                          "\nF12 puts another command on this button.",
+            };
+            button.Click += Cmd_Click;
+            ButtonBar.Children.Add(button);
+        }
     }
 
     private void ShowAbout() =>
