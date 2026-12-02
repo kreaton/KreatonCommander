@@ -1,0 +1,136 @@
+﻿1
+00:00:00,800 --> 00:00:03,608
+Kreaton Commander est maintenant en version bêta.
+
+2
+00:00:05,500 --> 00:00:10,231
+Deux dossiers côte à côte, chaque fichier à portée d’une touche.
+
+3
+00:00:10,500 --> 00:00:12,154
+Rechercher. Copier. Terminé.
+
+4
+00:00:14,500 --> 00:00:18,462
+Découvrons toute la fenêtre, élément par élément.
+
+5
+00:00:19,400 --> 00:00:23,362
+La barre de menus regroupe les commandes et leurs raccourcis.
+
+6
+00:00:24,900 --> 00:00:28,477
+Les onglets gardent plusieurs dossiers ouverts de chaque côté.
+
+7
+00:00:30,400 --> 00:00:34,746
+La liste des lecteurs indique l’espace libre sur chacun.
+
+8
+00:00:35,900 --> 00:00:41,015
+La barre de chemin. Le panneau bleu est celui où vous vous trouvez.
+
+9
+00:00:41,400 --> 00:00:44,592
+La liste des fichiers. Les fichiers marqués apparaissent en rouge.
+
+10
+00:00:46,900 --> 00:00:50,477
+La barre d’état compte les fichiers marqués.
+
+11
+00:00:52,400 --> 00:00:56,362
+La ligne de commande exécute les commandes dans ce dossier.
+
+12
+00:00:57,900 --> 00:01:01,862
+Huit boutons numérotés : à vous de choisir leur fonction.
+
+13
+00:01:03,400 --> 00:01:07,362
+Et la version, avec des mises à jour quand vous le souhaitez.
+
+14
+00:01:09,000 --> 00:01:12,577
+Le panneau actif est la source.
+
+15
+00:01:15,000 --> 00:01:17,808
+L’autre panneau est la destination.
+
+16
+00:01:21,000 --> 00:01:25,346
+F5 copie, F6 déplace. Tab inverse les panneaux.
+
+17
+00:01:27,000 --> 00:01:36,731
+Marquez des fichiers avec Inser, puis appuyez sur F5 pour les copier ou sur F6 pour les déplacer. Une copie dans le même dossier n’écrase rien.
+
+18
+00:01:40,000 --> 00:01:47,038
+F3 affiche tous les fichiers : texte, hexadécimal ou images. Les fichiers Markdown sont entièrement mis en forme comme une page Web.
+
+19
+00:01:53,000 --> 00:01:59,269
+Dans un dossier très fourni, Ctrl+F n’affiche que les noms correspondants.
+
+20
+00:02:04,000 --> 00:02:11,423
+Ctrl+D répertorie vos dossiers les plus utilisés. La liste se constitue automatiquement et vous pouvez épingler vos favoris.
+
+21
+00:02:17,000 --> 00:02:28,654
+Vous ne vous souvenez plus d’une touche ? Appuyez sur F12 et saisissez une partie du nom. Entrée lance la commande, et Alt avec un chiffre l’assigne à l’un de vos huit boutons.
+
+22
+00:02:35,000 --> 00:02:44,731
+Ctrl+L place le curseur dans la ligne de commande. Ajoutez un nom de fichier ou son chemin complet en une touche, ou déposez-y des fichiers.
+
+23
+00:02:48,000 --> 00:02:57,731
+Nouveauté de la bêta : faites glisser un lien depuis votre navigateur vers un dossier. Il est enregistré comme raccourci et nommé d’après la page.
+
+24
+00:03:02,000 --> 00:03:09,038
+Les fichiers ZIP s’ouvrent comme des dossiers. Parcourez-les, copiez-en des fichiers ou créez-en avec Alt+F5.
+
+25
+00:03:15,000 --> 00:03:23,962
+Alt+F7 recherche dans les noms et le contenu des fichiers, par date, ancienneté et taille. Double-cliquez sur un résultat pour y accéder.
+
+26
+00:03:30,000 --> 00:03:35,500
+Ctrl+Maj+C compare deux fichiers ligne par ligne et colore chaque différence.
+
+27
+00:03:42,000 --> 00:03:49,038
+La synchronisation aligne une sauvegarde sur sa source et affiche chaque copie et suppression avant toute opération.
+
+28
+00:03:56,000 --> 00:04:02,654
+Il s’intègre à Windows : véritable menu contextuel, glisser-déposer et lecteurs réseau.
+
+29
+00:04:08,000 --> 00:04:18,115
+Et il prend soin de vos fichiers. Les fichiers supprimés vont dans la Corbeille, les ZIP restent en lecture seule et aucune mise à jour n’a lieu sans votre accord.
+
+30
+00:04:26,000 --> 00:04:31,115
+Choisissez votre shell, éditeur et police, et lancez le programme au démarrage de Windows.
+
+31
+00:04:36,000 --> 00:04:41,500
+Chaque action a son raccourci. F1 les répertorie tous et F12 retrouve n’importe quelle commande.
+
+32
+00:04:50,000 --> 00:04:56,269
+Un guide illustré gratuit vous accompagne du premier lancement au dernier raccourci.
+
+33
+00:05:02,000 --> 00:05:07,500
+Kreaton Commander est gratuit et open source, sans compte ni publicité.
+
+34
+00:05:12,000 --> 00:05:14,423
+Kreaton Commander. Rechercher, copier, terminé.
+

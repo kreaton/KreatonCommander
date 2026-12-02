@@ -1,0 +1,136 @@
+﻿1
+00:00:00,800 --> 00:00:03,608
+Kreaton Commander er nu i beta.
+
+2
+00:00:05,500 --> 00:00:10,231
+To mapper side om side, og hver fil er kun ét tastetryk væk.
+
+3
+00:00:10,500 --> 00:00:12,154
+Find. Kopiér. Færdig.
+
+4
+00:00:14,500 --> 00:00:18,462
+Først hele vinduet, én del ad gangen.
+
+5
+00:00:19,400 --> 00:00:23,362
+Menulinjen rummer alle kommandoer med deres genvejstaster.
+
+6
+00:00:24,900 --> 00:00:28,477
+Faner holder flere mapper åbne på hver side.
+
+7
+00:00:30,400 --> 00:00:34,746
+Drevlisten viser den ledige plads på hvert drev.
+
+8
+00:00:35,900 --> 00:00:41,015
+Stiadressen. Det blå felt er det panel, du arbejder i.
+
+9
+00:00:41,400 --> 00:00:44,592
+Fillisten. Markerede filer bliver røde.
+
+10
+00:00:46,900 --> 00:00:50,477
+Statuslinjen tæller dine markerede filer.
+
+11
+00:00:52,400 --> 00:00:56,362
+Kommandolinjen kører kommandoer direkte i denne mappe.
+
+12
+00:00:57,900 --> 00:01:01,862
+Otte nummererede knapper, og du bestemmer, hvad de gør.
+
+13
+00:01:03,400 --> 00:01:07,362
+Og versionen med opdateringer, når du ønsker det.
+
+14
+00:01:09,000 --> 00:01:12,577
+Panelet, du arbejder i, er kilden.
+
+15
+00:01:15,000 --> 00:01:17,808
+Det andet panel er målet.
+
+16
+00:01:21,000 --> 00:01:25,346
+F5 kopierer, og F6 flytter. Tab skifter side.
+
+17
+00:01:27,000 --> 00:01:36,731
+Markér filer med Insert, og tryk F5 for at kopiere eller F6 for at flytte dem. Kopiering til samme mappe overskriver aldrig noget.
+
+18
+00:01:40,000 --> 00:01:47,038
+F3 viser alle filer: tekst, hex eller billeder. Markdown-filer vises fuldt formateret som en webside.
+
+19
+00:01:53,000 --> 00:01:59,269
+I en lang mappe viser Ctrl+F kun matchende navne.
+
+20
+00:02:04,000 --> 00:02:11,423
+Ctrl+D viser de mapper, du bruger mest. Listen opbygges automatisk, og du kan fastgøre favoritter.
+
+21
+00:02:17,000 --> 00:02:28,654
+Kan du ikke huske en tast? Tryk F12, og skriv en del af et navn. Enter udfører kommandoen, og Alt plus et tal placerer den på en af dine otte knapper.
+
+22
+00:02:35,000 --> 00:02:44,731
+Ctrl+L går til kommandolinjen. Tilføj et filnavn eller den fulde sti med ét tastetryk, eller træk filer hen på den.
+
+23
+00:02:48,000 --> 00:02:57,731
+Nyt i betaen: Træk et link fra din browser over på en mappe. Det gemmes som en genvej med sidens navn.
+
+24
+00:03:02,000 --> 00:03:09,038
+ZIP-filer åbnes som mapper. Kig ind, kopiér filer ud, eller pak nye arkiver med Alt+F5.
+
+25
+00:03:15,000 --> 00:03:23,962
+Alt+F7 søger i navne og filindhold efter dato, alder og størrelse. Dobbeltklik på et resultat for at gå direkte til det.
+
+26
+00:03:30,000 --> 00:03:35,500
+Ctrl+Skift+C sammenligner to filer linje for linje og farver alle ændringer.
+
+27
+00:03:42,000 --> 00:03:49,038
+Synkronisering får en sikkerhedskopi til at svare til kilden og viser alle kopieringer og sletninger, før noget sker.
+
+28
+00:03:56,000 --> 00:04:02,654
+Det passer til Windows: den rigtige højrekliksmenu, træk og slip samt netværksdrev.
+
+29
+00:04:08,000 --> 00:04:18,115
+Og det passer på dine filer. Slettede filer sendes til Papirkurven, ZIP-filer forbliver skrivebeskyttede, og intet opdateres uden dit ja.
+
+30
+00:04:26,000 --> 00:04:31,115
+Vælg din egen shell, editor og skrifttype, og start programmet med Windows.
+
+31
+00:04:36,000 --> 00:04:41,500
+Alt har en tast. F1 viser dem alle, og F12 finder enhver kommando.
+
+32
+00:04:50,000 --> 00:04:56,269
+En gratis, illustreret brugervejledning fører dig fra første start til den sidste genvej.
+
+33
+00:05:02,000 --> 00:05:07,500
+Kreaton Commander er gratis og open source, uden konto og uden reklamer.
+
+34
+00:05:12,000 --> 00:05:14,423
+Kreaton Commander. Find, kopiér, færdig.
+
