@@ -39,6 +39,7 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 
 - **Two panels with tabs:** Ctrl+T opens a tab, Ctrl+W closes it and Ctrl+Tab switches. Tabs are remembered between runs. The active panel's path bar is blue. When both panels show the same folder, both path bars turn red and say *(Same directory)*.
 - **Copy, move, delete, rename and new folder,** with progress and overwrite prompts. Copying into the same folder makes `name - copy 01.ext`.
+- **Remove empty folders** (Files menu): finds the folders with no files in them, inside the marked folders or the current folder, lists them and asks before removing them. A hidden file keeps its folder.
 - **Real Windows icons and the Windows right-click menu,** including *Send to*, *Open with* and *New*.
 - **Drag and drop:** between panels it copies; hold Shift to move. A folder dragged in from Explorer opens in the panel; hold Ctrl to copy or Shift to move into it instead. You can also drag files out to Explorer and other apps. Drag a link, the address bar or a tab from a web browser onto a panel and it is saved there as an Internet shortcut named after the page (`Page title.url`), which opens the page in your browser; drop it on a folder row to save it in that folder.
 - **Zip files open like folders** (.zip, .jar, .nupkg, .vsix), read-only: view, copy out and drag out.
@@ -124,6 +125,7 @@ The app is built with WPF on .NET 10. The Windows icons and right-click menu com
 | `Controls/FilePanel` | One panel: tabs, drive list, path bar, file grid, marking, filter, drag and drop, auto-refresh |
 | `Models/FileItem` | A row (file, folder, `..` or zip entry) |
 | `Services/FileOperations` | Copy, move, delete and extract engine (background thread, progress, overwrite prompts) |
+| `Services/EmptyFolders` | Finds empty folders and removes them, deepest first and only if still empty |
 | `Services/FolderSync`, `FileCompare` | Synchronize panels (compare, then execute) and the line diff / byte compare |
 | `Services/Archive` | Zip browsing as virtual folders (`C:\x\pack.zip\docs`) |
 | `Services/Packer` | Pack into .zip / .gz (System.IO.Compression) |
