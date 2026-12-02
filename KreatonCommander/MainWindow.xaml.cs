@@ -118,7 +118,10 @@ public partial class MainWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WndProc);
+        var hwnd = new WindowInteropHelper(this).Handle;
+        HwndSource.FromHwnd(hwnd)?.AddHook(WndProc);
+        GlobalHotkey.Apply(hwnd, _settings.Hotkey);
+        GlobalHotkey.ListenForActivation(() => Dispatcher.BeginInvoke(() => GlobalHotkey.BringToFront(hwnd)));
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -128,6 +131,12 @@ public partial class MainWindow : Window
         {
             handled = true;
             return result;
+        }
+        if (GlobalHotkey.IsOurs(msg, wParam))
+        {
+            GlobalHotkey.BringToFront(hwnd);
+            handled = true;
+            return IntPtr.Zero;
         }
         if (msg == WM_DEVICECHANGE && (wParam == DBT_DEVICEARRIVAL || wParam == DBT_DEVICEREMOVECOMPLETE))
         {
@@ -736,7 +745,11 @@ public partial class MainWindow : Window
     private async Task EditSettingsAsync()
     {
         bool hidden = _settings.ShowHidden;
+        string? hotkey = _settings.Hotkey;
         if (!SettingsDialog.Edit(this, _settings)) return;
+        if (hotkey != _settings.Hotkey &&
+            GlobalHotkey.Apply(new WindowInteropHelper(this).Handle, _settings.Hotkey) == HotkeyMode.Taken)
+            MessageBox.Show(this, $"{_settings.Hotkey} is taken by another program or by Windows, so it doesn't work now.", "Settings");
         foreach (var p in new[] { LeftPanel, RightPanel })
             p.ApplyListFont(_settings.ListFontFamily, _settings.ListFontSize, _settings.ListLineSpacing);
         UpdateShellNote();

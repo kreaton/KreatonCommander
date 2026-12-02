@@ -20,6 +20,20 @@ public partial class SettingsDialog : Window
         HiddenCheck.IsChecked = settings.ShowHidden;
         StartupCheck.IsChecked = Startup.IsEnabled;
 
+        _canStart = GlobalHotkey.CanStart;
+        KeyBox.ItemsSource = HotkeyCombo.Keys.ToList();
+        var hotkey = HotkeyCombo.Parse(settings.Hotkey);
+        var shown = hotkey ?? HotkeyCombo.Default;
+        _loadingHotkey = true;
+        HotkeyCheck.IsChecked = hotkey != null;
+        CtrlCheck.IsChecked = shown.Ctrl;
+        AltCheck.IsChecked = shown.Alt;
+        ShiftCheck.IsChecked = shown.Shift;
+        WinCheck.IsChecked = shown.Win;
+        KeyBox.SelectedItem = shown.Key;
+        _loadingHotkey = false;
+        UpdateHotkeyStatus();
+
         FontBox.ItemsSource = Fonts.SystemFontFamilies.Select(f => f.Source).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
         SizeBox.ItemsSource = new[] { "8", "8.5", "9", "9.5", "10", "10.5", "11", "12", "13", "14", "16" };
         SpacingBox.ItemsSource = Enumerable.Range(0, 11).Select(i => i.ToString()).ToList();
@@ -94,6 +108,54 @@ public partial class SettingsDialog : Window
         }
     }
 
+    // ------------------------------------------------------------------ hotkey
+
+    private readonly bool _canStart;
+    private bool _loadingHotkey;
+
+    private HotkeyCombo ChosenHotkey => new(CtrlCheck.IsChecked == true, AltCheck.IsChecked == true,
+        ShiftCheck.IsChecked == true, WinCheck.IsChecked == true, KeyBox.SelectedItem is char c ? c : 'K');
+
+    private void Hotkey_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_loadingHotkey) UpdateHotkeyStatus();
+    }
+
+    /// <summary>Says whether the chosen key is free, and what it will do.</summary>
+    private void UpdateHotkeyStatus()
+    {
+        bool on = HotkeyCheck.IsChecked == true;
+        HotkeyPanel.IsEnabled = on;
+        if (!on)
+        {
+            HotkeyStatus.Text = "";
+            HotkeyStatus.Visibility = Visibility.Collapsed;
+            return;
+        }
+        HotkeyStatus.Visibility = Visibility.Visible;
+        var combo = ChosenHotkey;
+        var problem = HotkeyProblem(combo);
+        if (problem != null)
+        {
+            HotkeyStatus.Foreground = new SolidColorBrush(Color.FromRgb(0xC0, 0x1C, 0x1C));
+            HotkeyStatus.Text = problem;
+            return;
+        }
+        HotkeyStatus.Foreground = new SolidColorBrush(Color.FromRgb(0x1E, 0x7B, 0x34));
+        var state = GlobalHotkey.Active == combo ? $"{combo} is set." : $"{combo} is free.";
+        HotkeyStatus.Text = state + " " + (combo.Win
+            ? "With the Windows key, it only brings Kreaton Commander to the front while it runs: Windows can't start a program with it."
+            : _canStart
+                ? "It starts Kreaton Commander, or brings it to the front if it's running."
+                : "This copy has no Start-menu shortcut, so the key only brings it to the front while it runs.");
+    }
+
+    /// <summary>Why the key can't be used, or null.</summary>
+    private static string? HotkeyProblem(HotkeyCombo combo) =>
+        !combo.HasModifier ? "Also choose Ctrl, Alt or Windows: a key with only Shift is just typing."
+        : GlobalHotkey.IsTaken(combo) ? $"{combo} is taken by another program or by Windows. Choose another key."
+        : null;
+
     /// <summary>Edits the settings in place; true when OK was pressed.</summary>
     public static bool Edit(Window owner, AppSettings settings) =>
         new SettingsDialog(settings) { Owner = owner }.ShowDialog() == true;
@@ -112,6 +174,18 @@ public partial class SettingsDialog : Window
             MessageBox.Show(this, "Enter a shell program.", Title);
             return;
         }
+        string? hotkey = null;
+        if (HotkeyCheck.IsChecked == true)
+        {
+            var combo = ChosenHotkey;
+            if (HotkeyProblem(combo) is { } problem)
+            {
+                MessageBox.Show(this, problem, Title);
+                return;
+            }
+            hotkey = combo.ToString();
+        }
+        _settings.Hotkey = hotkey;
         _settings.CommandShell = ShellBox.Text.Trim();
         _settings.CommandArguments = ArgsBox.Text.Trim();
         _settings.Editor = string.IsNullOrWhiteSpace(EditorBox.Text) ? "notepad.exe" : EditorBox.Text.Trim();

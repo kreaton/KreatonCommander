@@ -86,7 +86,28 @@
         </GroupBox>
 
         <GroupBox Header="Windows" Padding="8" Margin="0,10,0,0">
-            <CheckBox x:Name="StartupCheck" Content="Start Kreaton Commander when I sign in to Windows"/>
+            <StackPanel>
+                <CheckBox x:Name="StartupCheck" Content="Start Kreaton Commander when I sign in to Windows"/>
+                <CheckBox x:Name="HotkeyCheck" Margin="0,10,0,0" Checked="Hotkey_Changed" Unchecked="Hotkey_Changed"
+                          Content="A key that starts Kreaton Commander, or brings it to the front:"/>
+                <StackPanel x:Name="HotkeyPanel" Orientation="Horizontal" Margin="20,6,0,0">
+                    <StackPanel.Resources>
+                        <Style TargetType="CheckBox">
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="Margin" Value="0,0,14,0"/>
+                            <EventSetter Event="Checked" Handler="Hotkey_Changed"/>
+                            <EventSetter Event="Unchecked" Handler="Hotkey_Changed"/>
+                        </Style>
+                    </StackPanel.Resources>
+                    <CheckBox x:Name="CtrlCheck" Content="Ctrl"/>
+                    <CheckBox x:Name="AltCheck" Content="Alt"/>
+                    <CheckBox x:Name="ShiftCheck" Content="Shift"/>
+                    <CheckBox x:Name="WinCheck" Content="Windows"/>
+                    <TextBlock Text="+" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <ComboBox x:Name="KeyBox" Width="56" SelectionChanged="Hotkey_Changed" AutomationProperties.Name="Key"/>
+                </StackPanel>
+                <TextBlock x:Name="HotkeyStatus" Margin="20,6,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
         </GroupBox>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
