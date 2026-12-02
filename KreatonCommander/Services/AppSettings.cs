@@ -38,6 +38,9 @@ public sealed class AppSettings
     public bool SyncSubfolders { get; set; } = true;
     public string Editor { get; set; } = "notepad.exe";
 
+    /// <summary>The key that starts the app or brings it to the front, such as "Ctrl+Alt+K"; null when off.</summary>
+    public string? Hotkey { get; set; }
+
     /// <summary>Program that runs the bottom command line.</summary>
     public string CommandShell { get; set; } = DefaultShell();
 

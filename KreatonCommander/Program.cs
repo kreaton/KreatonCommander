@@ -14,6 +14,11 @@ internal static class Program
             .SetAutoApplyOnStartup(false) // a downloaded update is only installed when the user says yes
             .Run();
 
+        // Started by the hotkey's shortcut while a copy is running: bring that one to the front instead.
+        if (Environment.GetCommandLineArgs().Contains(Services.GlobalHotkey.ActivateArgument) &&
+            Services.GlobalHotkey.ActivateRunningCopy())
+            return;
+
         // Check GitHub for a newer version in the background; the main window asks before installing it.
         BackgroundUpdate.Start(BuildInfo.RepoUrl, prerelease: BuildInfo.IsPreRelease);
 

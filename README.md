@@ -61,7 +61,7 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 ### Command line and settings
 
 - **Command line** at the bottom, run by PowerShell by default. The note to its right shows which program runs it; click it to change it. Its dropdown, or Up/Down, has the last 10 commands, and `cd path` changes the panel's folder. **Ctrl+L** puts the cursor in it and Esc goes back to the panel. Ctrl+Enter adds the names of the marked files (or the one under the cursor) and Ctrl+Shift+Enter their full paths. You can also drop files on it from a panel or Explorer, or copy files (Ctrl+C) and paste them into it, which adds their full paths.
-- **Settings** (Commands → Settings): the command-line program and its arguments, the F4 editor, hidden files, the file lists' font, size and line spacing (Segoe UI 9 pt by default, with a preview), and **Start with Windows**, which opens Kreaton Commander when you sign in. Uninstalling removes it again.
+- **Settings** (Commands → Settings): the command-line program and its arguments, the F4 editor, hidden files, the file lists' font, size and line spacing (Segoe UI 9 pt by default, with a preview), and **Start with Windows**, which opens Kreaton Commander when you sign in. Uninstalling removes it again. A **hotkey** (Ctrl+Alt+K, or your own choice of Ctrl, Alt, Shift and Windows plus a letter or digit) starts Kreaton Commander, or brings it to the front if it's running. Settings says if another program or Windows already has the key. The key goes on the Start-menu shortcut, so Windows can start the app with it. A shortcut key can't include the Windows key, so a key with it only brings a running Kreaton Commander to the front.
 
 ## Keyboard shortcuts
 
@@ -128,7 +128,7 @@ The app is built with WPF on .NET 10. The Windows icons and right-click menu com
 | `Services/Archive` | Zip browsing as virtual folders (`C:\x\pack.zip\docs`) |
 | `Services/Packer` | Pack into .zip / .gz (System.IO.Compression) |
 | `Services/ShellIcons`, `ShellContextMenu` | Windows shell icons and right-click menu (COM interop) |
-| `Services/Network`, `Startup` | Map, disconnect and share dialogs; start with Windows |
+| `Services/Network`, `Startup`, `GlobalHotkey` | Map, disconnect and share dialogs; start with Windows; the hotkey that starts the app or brings it to the front |
 | `Services/AppSettings` | `%AppData%\KreatonCommander\settings.json` |
 | `Viewer/` | F3 viewer: text, Markdown, hex and image |
 | `Search/` | Alt+F7 search |
