@@ -3,9 +3,9 @@
 // The API key comes from --key or, without it, the ELEVENLABS_API_KEY environment variable – never from a file in the repository.
 //
 //   dotnet run -- [--key <api key>] [--voice lily|sarah|rachel|<voice id>] [--in ../../narration.txt] [--out ../../public/voice]
-//                 [--only 3,7-9] [--force] [--model eleven_multilingual_v2] [--dry-run]
+//                 [--only 3,7-9] [--force] [--context previous|both|none] [--model eleven_multilingual_v2] [--dry-run]
 //
-// Clips that are already there are skipped, unless --force or --only names them.
+// Clips that are already there are skipped, unless --force is given or --only names them.
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -34,7 +34,7 @@ var todo = lines
     .Where(l => options.Only == null ? options.Force || !File.Exists(ClipPath(l)) : options.Only.Contains(l.Number))
     .ToList();
 
-Console.WriteLine($"{lines.Count} lines in {Path.GetFileName(options.Input)}, {todo.Count} to make, voice {options.Voice} ({voiceId}), model {options.Model}");
+Console.WriteLine($"{lines.Count} lines in {Path.GetFileName(options.Input)}, {todo.Count} to make, voice {options.Voice} ({voiceId}), model {options.Model}, context {options.Context}");
 Console.WriteLine($"Clips go to {options.Output}");
 if (todo.Count == 0) { Console.WriteLine("Nothing to do. Use --force to make them all again."); return 0; }
 
@@ -63,14 +63,15 @@ var failed = 0;
 foreach (var line in todo)
 {
     Console.Write($"  {line.Number:D2}  {line.Text} ... ");
-    // The lines around this one help the voice keep one tone through the whole video.
+    // The line before this one helps the voice keep one tone through the whole video. The line after is
+    // only sent with --context both: the model sometimes reads the start of next_text aloud at the end of the clip.
     var index = lines.IndexOf(line);
     var payload = new
     {
         text = line.Text,
         model_id = options.Model,
-        previous_text = index > 0 ? lines[index - 1].Text : null,
-        next_text = index + 1 < lines.Count ? lines[index + 1].Text : null,
+        previous_text = options.Context != "none" && index > 0 ? lines[index - 1].Text : null,
+        next_text = options.Context == "both" && index + 1 < lines.Count ? lines[index + 1].Text : null,
         voice_settings = new { stability = 0.5, similarity_boost = 0.75, style = 0.0, use_speaker_boost = true },
     };
     var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull });
