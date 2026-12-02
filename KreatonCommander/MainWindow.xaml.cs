@@ -241,6 +241,7 @@ public partial class MainWindow : Window
             case "NewFolder": await NewFolderAsync(); break;
             case "Delete": await DeleteAsync(permanent: false); break;
             case "DeletePermanent": await DeleteAsync(permanent: true); break;
+            case "RemoveEmpty": await RemoveEmptyFoldersAsync(); break;
             case "Search": OpenSearch(); break;
             case "SwitchPanel": Other.FocusList(); break;
             case "NewTab": _active.NewTab(); break;
@@ -456,6 +457,50 @@ public partial class MainWindow : Window
         var paths = items.Select(i => i.FullPath).ToList();
         await RunWithProgressAsync("Deleting", (op, ct) => op.Delete(paths, !permanent, ct));
         await RefreshBothAsync();
+    }
+
+    /// <summary>
+    /// Removes the empty folders inside the marked folders, or inside the current folder when nothing is marked.
+    /// Lists what it found and asks first. Only folders with no files at all, also hidden ones, are removed.
+    /// </summary>
+    private async Task RemoveEmptyFoldersAsync()
+    {
+        if (WarnIfArchive(_active)) return;
+        var marked = _active.GetSelectedOrCurrent().Where(i => i.IsMarked && i.IsDirectory).ToList();
+        bool useMarked = marked.Count > 0;
+        var roots = useMarked ? marked.Select(i => i.FullPath).ToList() : [_active.CurrentPath];
+        string where = useMarked ? $"in {Describe(marked)}" : $"in {_active.CurrentPath}";
+
+        List<string> empty;
+        Mouse.OverrideCursor = Cursors.Wait;
+        try { empty = await Task.Run(() => EmptyFolders.Find(roots, includeRoots: useMarked, CancellationToken.None)); }
+        finally { Mouse.OverrideCursor = null; }
+
+        if (empty.Count == 0)
+        {
+            MessageBox.Show(this, $"There are no empty folders {where}.", "Remove empty folders",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        const int shown = 15;
+        var top = EmptyFolders.TopMost(empty);
+        string Relative(string p) => useMarked ? Path.GetRelativePath(_active.CurrentPath, p) : Path.GetRelativePath(roots[0], p);
+        var lines = top.Take(shown).Select(p => "    " + Relative(p)).ToList();
+        if (top.Count > shown) lines.Add($"    ... and {top.Count - shown} more");
+        string count = empty.Count == 1 ? "1 empty folder" : $"{empty.Count} empty folders";
+        string inside = empty.Count > top.Count ? "\n(with the empty folders inside them)" : "";
+        var msg = $"Remove {count} {where}?\n\n{string.Join("\n", lines)}{inside}\n\n" +
+                  "They hold no files, not even hidden ones, so nothing is lost.";
+        if (MessageBox.Show(this, msg, "Remove empty folders", MessageBoxButton.YesNo, MessageBoxImage.Question)
+            != MessageBoxResult.Yes)
+            return;
+
+        var errors = await Task.Run(() => EmptyFolders.Remove(empty, CancellationToken.None));
+        _active.MarkAll(false);
+        await RefreshBothAsync();
+        if (errors.Count > 0)
+            Warn($"{errors.Count} of the folders could not be removed:\n\n" + string.Join("\n", errors.Take(10)));
     }
 
     private async Task NewFolderAsync()

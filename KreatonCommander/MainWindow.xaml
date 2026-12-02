@@ -26,6 +26,8 @@
                 <MenuItem Header="_New folder..." InputGestureText="F7" Tag="NewFolder" Click="Cmd_Click"/>
                 <MenuItem Header="_Delete" InputGestureText="F8 / Del" Tag="Delete" Click="Cmd_Click"/>
                 <MenuItem Header="Delete _permanently" InputGestureText="Shift+F8" Tag="DeletePermanent" Click="Cmd_Click"/>
+                <MenuItem Header="Remove empty _folders..." Tag="RemoveEmpty" Click="Cmd_Click"
+                          ToolTip="Remove the folders with no files in them, inside the marked folders or the current folder. Asks first."/>
                 <Separator/>
                 <MenuItem Header="Copy to clip_board" InputGestureText="Ctrl+C" Tag="ClipCopy" Click="Cmd_Click"/>
                 <MenuItem Header="Cu_t to clipboard" InputGestureText="Ctrl+X" Tag="ClipCut" Click="Cmd_Click"/>
