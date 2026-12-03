@@ -38,6 +38,7 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 ### Files and folders
 
 - **Two panels with tabs:** Ctrl+T opens a tab, Ctrl+W closes it and Ctrl+Tab switches. Tabs are remembered between runs. The active panel's path bar is blue. When both panels show the same folder, both path bars turn red and say *(Same directory)*.
+- **Newest first:** folders open sorted by date, newest first, with subfolders before files. Click a column header to sort by it; click again to turn it around.
 - **Copy, move, delete, rename and new folder,** with progress and overwrite prompts. Copying into the same folder makes `name - copy 01.ext`.
 - **Remove empty folders** (Files menu): finds the folders with no files in them, inside the marked folders or the current folder, lists them and asks before removing them. A hidden file keeps its folder.
 - **Real Windows icons and the Windows right-click menu,** including *Send to*, *Open with* and *New*.
