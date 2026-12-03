@@ -1,4 +1,4 @@
-name: Clean up old releases
+name: Clean up old Alfa releases
 
 on:
   schedule:
@@ -20,10 +20,10 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       KEEP: 10
     steps:
-      - name: Delete all but the newest releases
+      - name: Delete old Alfa releases
         run: |
           gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName,createdAt \
-            --jq "sort_by(.createdAt) | reverse | .[$KEEP:] | .[].tagName" |
+            --jq 'map(select(.tagName | test("-alfa$"; "i"))) | sort_by(.createdAt) | reverse | .[$KEEP:] | .[].tagName' |
           while read -r tag; do
             echo "Deleting $tag"
             gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
