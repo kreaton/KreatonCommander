@@ -35,9 +35,10 @@ Used to build the app or draw its icon only; not part of the shipped application
 | `KreatonCommander/Assets/KreatonCommander.ico`, `KreatonCommander-256.png`, `preview.png` | Drawn in code by `tools/make-icon.cs`, written for this project with AI assistance under the author's direction | MIT (as part of this project) |
 | `images/screenshot.png` | Screenshot of the app taken for this README, showing a demo folder made for it; the file icons in it are drawn by Windows | MIT (as part of this project); Windows icons under Windows licence terms |
 | File and folder icons, the right-click menu | Supplied by Windows at run time through the Windows shell; not included in this repository or the installer | Windows licence terms |
+| `KreatonCommander/Assets/bmc-button.png` | Buy Me a Coffee's official yellow button from their brand assets, resized by the author to 256 × 72 px; links to the author's own Buy Me a Coffee page | Buy Me a Coffee brand asset, used as they provide it for creators' links; not covered by this project's MIT License |
 
 Purely AI-generated material may not be protected by copyright in some jurisdictions; to the extent it is, the licence in the table applies.
 
 ## Trademarks
 
-Microsoft, Windows, .NET, Microsoft Edge, WebView2 and other Microsoft product names are trademarks of the Microsoft group of companies. All other product names, logos and brands mentioned in this repository, including Norton Commander, are the property of their respective owners. They are used only to identify the services and tools this project works with, and their use does not imply endorsement.
+Microsoft, Windows, .NET, Microsoft Edge, WebView2 and other Microsoft product names are trademarks of the Microsoft group of companies. All other product names, logos and brands mentioned in this repository, including Norton Commander, are the property of their respective owners. They are used only to identify the services and tools this project works with, and their use does not imply endorsement. Buy Me a Coffee and its cup logo are trademarks of Buy Me a Coffee.

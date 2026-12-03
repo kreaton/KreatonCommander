@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <Resource Include="Assets\KreatonCommander.ico" />
+    <Resource Include="Assets\bmc-button.png" />
     <None Remove="Assets\preview.png" />
   </ItemGroup>
 
