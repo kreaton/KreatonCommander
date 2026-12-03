@@ -95,8 +95,9 @@ public partial class FilePanel : UserControl
     private ListCollectionView? _view;
     private string _filter = "";
     private string[]? _filterPatterns;   // set when the filter has * or ?
-    private string _sortMember = "Name";
-    private ListSortDirection _sortDir = ListSortDirection.Ascending;
+    // Folders open newest first (subfolders before files, as always)
+    private string _sortMember = "Modified";
+    private ListSortDirection _sortDir = ListSortDirection.Descending;
     private FileSystemWatcher? _watcher;
     private readonly DispatcherTimer _refreshTimer;
     private int _loadVersion;
@@ -870,9 +871,10 @@ public partial class FilePanel : UserControl
     {
         e.Handled = true;
         var member = e.Column.SortMemberPath;
-        _sortDir = _sortMember == member && _sortDir == ListSortDirection.Ascending
-            ? ListSortDirection.Descending
-            : ListSortDirection.Ascending;
+        // A click on the sorted column turns it around; a new column starts newest first for Date, A-Z for the rest
+        _sortDir = _sortMember == member
+            ? (_sortDir == ListSortDirection.Ascending ? ListSortDirection.Descending : ListSortDirection.Ascending)
+            : (member == "Modified" ? ListSortDirection.Descending : ListSortDirection.Ascending);
         _sortMember = member;
         if (_view != null)
         {

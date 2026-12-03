@@ -47,7 +47,8 @@ public partial class HotlistWindow : Window
         // Keep the whole list on screen
         Loaded += (_, _) =>
         {
-            var area = SystemParameters.WorkArea;
+            // The screen the list opened on (over the active panel), not the primary screen
+            var area = ScreenArea.WorkAreaOf(this);
             if (Top + ActualHeight > area.Bottom) Top = Math.Max(area.Top, area.Bottom - ActualHeight);
             if (Left + ActualWidth > area.Right) Left = Math.Max(area.Left, area.Right - ActualWidth);
         };
