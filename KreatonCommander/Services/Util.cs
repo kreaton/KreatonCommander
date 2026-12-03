@@ -60,8 +60,13 @@ public sealed class FileItemComparer(string member, ListSortDirection direction)
             "Attributes" => string.CompareOrdinal(a.AttrText, b.AttrText),
             _ => 0
         };
-        if (r == 0) r = Native.StrCmpLogicalW(a.Name, b.Name);
-        return direction == ListSortDirection.Descending ? -r : r;
+        if (direction == ListSortDirection.Descending) r = -r;
+        // Equal values (same date, same size...) are always listed by name, A-Z; sorting by Name itself turns around
+        bool byName = member is not ("Ext" or "Size" or "Modified" or "Attributes");
+        if (r == 0) r = byName && direction == ListSortDirection.Descending
+            ? Native.StrCmpLogicalW(b.Name, a.Name)
+            : Native.StrCmpLogicalW(a.Name, b.Name);
+        return r;
     }
 }
 
