@@ -1,0 +1,137 @@
+﻿1
+00:00:00,800 --> 00:00:03,608
+Kreaton Commander kini dalam versi beta.
+[Teks dibuat dengan AI]
+
+2
+00:00:05,500 --> 00:00:10,231
+Dua folder berdampingan, dan setiap file hanya sejauh satu tombol.
+
+3
+00:00:10,500 --> 00:00:12,154
+Cari. Salin. Selesai.
+
+4
+00:00:14,500 --> 00:00:18,462
+Pertama, seluruh jendela, satu bagian demi satu bagian.
+
+5
+00:00:19,400 --> 00:00:23,362
+Bilah menu memuat semua perintah beserta tombolnya.
+
+6
+00:00:24,900 --> 00:00:28,477
+Tab membuat lebih banyak folder tetap terbuka di setiap sisi.
+
+7
+00:00:30,400 --> 00:00:34,746
+Daftar drive menunjukkan ruang kosong di setiap drive.
+
+8
+00:00:35,900 --> 00:00:41,015
+Bilah jalur. Yang biru adalah panel tempat Anda berada.
+
+9
+00:00:41,400 --> 00:00:44,592
+Daftar file. File yang ditandai berubah merah.
+
+10
+00:00:46,900 --> 00:00:50,477
+Baris status menghitung apa yang sudah Anda tandai.
+
+11
+00:00:52,400 --> 00:00:56,362
+Baris perintah menjalankan perintah langsung di folder ini.
+
+12
+00:00:57,900 --> 00:01:01,862
+Delapan tombol bernomor, dan Anda yang menentukan fungsinya.
+
+13
+00:01:03,400 --> 00:01:07,362
+Dan versinya, dengan pembaruan kapan pun Anda mau.
+
+14
+00:01:09,000 --> 00:01:12,577
+Panel tempat Anda berada adalah sumbernya.
+
+15
+00:01:15,000 --> 00:01:17,808
+Panel lainnya adalah tujuannya.
+
+16
+00:01:21,000 --> 00:01:25,346
+F5 menyalin ke seberang dan F6 memindahkan. Tab menukar sisi.
+
+17
+00:01:27,000 --> 00:01:36,731
+Tandai file dengan Insert, lalu tekan F5 untuk menyalin atau F6 untuk memindahkannya. Menyalin ke folder yang sama tidak pernah menimpa apa pun.
+
+18
+00:01:40,000 --> 00:01:47,038
+F3 menampilkan file apa pun: teks, hex, atau gambar. File Markdown terbuka dengan format lengkap, seperti halaman web.
+
+19
+00:01:53,000 --> 00:01:59,269
+Di folder yang panjang, Ctrl+F hanya menampilkan nama yang cocok dengan ketikan Anda.
+
+20
+00:02:04,000 --> 00:02:11,423
+Ctrl+D menampilkan folder yang paling sering Anda pakai. Daftarnya tersusun sendiri, dan Anda bisa menyematkan favorit.
+
+21
+00:02:17,000 --> 00:02:28,654
+Lupa tombolnya? Tekan F12 dan ketik sebagian nama. Enter menjalankan perintah, dan Alt dengan angka memasangnya di salah satu dari delapan tombol Anda.
+
+22
+00:02:35,000 --> 00:02:44,731
+Ctrl+L melompat ke baris perintah. Tambahkan nama file atau jalur lengkapnya dengan satu tombol, atau cukup jatuhkan file ke sana.
+
+23
+00:02:48,000 --> 00:02:57,731
+Baru di versi beta: seret tautan dari browser ke sebuah folder. Tautan itu disimpan sebagai pintasan, dinamai sesuai halamannya.
+
+24
+00:03:02,000 --> 00:03:09,038
+File ZIP terbuka seperti folder. Lihat isinya, salin keluar, atau buat arsip baru dengan Alt+F5.
+
+25
+00:03:15,000 --> 00:03:23,962
+Alt+F7 mencari nama dan teks di dalam file, berdasarkan tanggal, usia, dan ukuran. Klik dua kali hasilnya untuk langsung menuju ke sana.
+
+26
+00:03:30,000 --> 00:03:35,500
+Ctrl+Shift+C membandingkan dua file baris demi baris dan mewarnai setiap perubahan.
+
+27
+00:03:42,000 --> 00:03:49,038
+Sinkronisasi menyamakan cadangan dengan sumbernya, dan menunjukkan setiap salinan dan penghapusan sebelum apa pun terjadi.
+
+28
+00:03:56,000 --> 00:04:02,654
+Terasa seperti di rumah di Windows: menu klik kanan yang asli, seret dan lepas, serta drive jaringan.
+
+29
+00:04:08,000 --> 00:04:18,115
+Dan ia berhati-hati dengan file Anda. File yang dihapus masuk ke Recycle Bin, file ZIP tetap hanya-baca, dan tidak ada yang diperbarui tanpa persetujuan Anda.
+
+30
+00:04:26,000 --> 00:04:31,115
+Pilih shell, editor, dan font Anda sendiri, dan jalankan bersama Windows.
+
+31
+00:04:36,000 --> 00:04:41,500
+Semuanya punya tombol. F1 menampilkan semuanya, dan F12 menemukan perintah apa pun.
+
+32
+00:04:50,000 --> 00:04:56,269
+Panduan pengguna bergambar yang gratis menemani Anda dari awal pertama hingga pintasan terakhir.
+
+33
+00:05:02,000 --> 00:05:07,500
+Kreaton Commander gratis dan open source, tanpa akun dan tanpa iklan.
+
+34
+00:05:12,000 --> 00:05:14,423
+Kreaton Commander. Cari, salin, selesai.
+

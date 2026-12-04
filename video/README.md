@@ -70,7 +70,9 @@ node scripts/make-srt.mjs src/narration.json
 
 Without an argument it reads the beta lines.
 
-It writes `narration.srt`, which is ready to upload to YouTube as subtitles, and `narration.txt`, which has one numbered line per clip, for a text-to-speech tool. It warns about a line that is too long for the time before the next one.
+It writes `narration.srt`, which is ready to upload to YouTube as subtitles, and `narration.txt`, which has one numbered line per clip, for a text-to-speech tool. It warns about a line that is too long for the time before the next one. The first subtitle gets a second line, `[Text generated with AI]`, in the `.srt` only; GenerateNarration skips a line in square brackets, so it is never spoken.
+
+`narration-da.srt`, `-de`, `-fr`, `-pl`, `-es`, `-pt`, `-ja` and `-id` are the beta narration in Danish, German, French, Polish, Spanish, Brazilian Portuguese, Japanese and Indonesian, translated by hand on the same timings as `narration.srt`, each with the AI note in its own language. The script does not write them, so a change to the English lines or times has to be made in them too.
 
 To add a voice, make one clip per line and save them as `public/voice/01.mp3`, `02.mp3` and so on, in the order of `narration.txt`, then render again. GenerateNarration makes them with the ElevenLabs API. It is its own app now, in `WindowsCLI\GenerateNarration` next to this repository ([kreaton/GenerateNarration](https://github.com/kreaton/GenerateNarration), with its README); the commands below run it from this folder. It takes your API key from `--key <key>` or, without that, from the `ELEVENLABS_API_KEY` environment variable, so the key never goes into the repository. `--key` wins when both are there.
 

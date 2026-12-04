@@ -1,0 +1,137 @@
+﻿1
+00:00:00,800 --> 00:00:03,608
+Kreaton Commander jest teraz w wersji beta.
+[Tekst wygenerowany przez AI]
+
+2
+00:00:05,500 --> 00:00:10,231
+Dwa foldery obok siebie, a każdy plik jest o jeden klawisz od ciebie.
+
+3
+00:00:10,500 --> 00:00:12,154
+Znajdź. Kopiuj. Gotowe.
+
+4
+00:00:14,500 --> 00:00:18,462
+Najpierw całe okno, element po elemencie.
+
+5
+00:00:19,400 --> 00:00:23,362
+Pasek menu zawiera wszystkie polecenia wraz z ich klawiszami.
+
+6
+00:00:24,900 --> 00:00:28,477
+Karty trzymają otwarte kolejne foldery po każdej stronie.
+
+7
+00:00:30,400 --> 00:00:34,746
+Lista dysków pokazuje wolne miejsce na każdym dysku.
+
+8
+00:00:35,900 --> 00:00:41,015
+Pasek ścieżki. Niebieski oznacza panel, w którym jesteś.
+
+9
+00:00:41,400 --> 00:00:44,592
+Lista plików. Zaznaczone pliki stają się czerwone.
+
+10
+00:00:46,900 --> 00:00:50,477
+Pasek stanu liczy zaznaczone pliki.
+
+11
+00:00:52,400 --> 00:00:56,362
+Wiersz poleceń uruchamia polecenia bezpośrednio w tym folderze.
+
+12
+00:00:57,900 --> 00:01:01,862
+Osiem numerowanych przycisków, a ty decydujesz, co robią.
+
+13
+00:01:03,400 --> 00:01:07,362
+I wersja, z aktualizacjami wtedy, kiedy chcesz.
+
+14
+00:01:09,000 --> 00:01:12,577
+Panel, w którym jesteś, to źródło.
+
+15
+00:01:15,000 --> 00:01:17,808
+Drugi panel to cel.
+
+16
+00:01:21,000 --> 00:01:25,346
+F5 kopiuje, a F6 przenosi. Tab zamienia strony.
+
+17
+00:01:27,000 --> 00:01:36,731
+Zaznacz pliki klawiszem Insert i naciśnij F5, aby je skopiować, lub F6, aby je przenieść. Kopia do tego samego folderu nigdy niczego nie nadpisuje.
+
+18
+00:01:40,000 --> 00:01:47,038
+F3 pokazuje każdy plik: tekst, hex lub obrazy. Pliki Markdown otwierają się w pełni sformatowane, jak strona internetowa.
+
+19
+00:01:53,000 --> 00:01:59,269
+W długim folderze Ctrl+F pokazuje tylko nazwy pasujące do tego, co wpisujesz.
+
+20
+00:02:04,000 --> 00:02:11,423
+Ctrl+D pokazuje najczęściej używane foldery. Lista tworzy się sama, a ulubione możesz przypiąć.
+
+21
+00:02:17,000 --> 00:02:28,654
+Nie pamiętasz klawisza? Naciśnij F12 i wpisz część nazwy. Enter uruchamia polecenie, a Alt z cyfrą przypisuje je do jednego z ośmiu przycisków.
+
+22
+00:02:35,000 --> 00:02:44,731
+Ctrl+L przenosi do wiersza poleceń. Dodaj nazwę pliku lub pełną ścieżkę jednym klawiszem albo po prostu upuść na nim pliki.
+
+23
+00:02:48,000 --> 00:02:57,731
+Nowość w becie: przeciągnij link z przeglądarki na folder. Zostanie zapisany jako skrót nazwany tak jak strona.
+
+24
+00:03:02,000 --> 00:03:09,038
+Pliki ZIP otwierają się jak foldery. Zajrzyj do środka, skopiuj pliki albo spakuj nowe archiwa klawiszami Alt+F5.
+
+25
+00:03:15,000 --> 00:03:23,962
+Alt+F7 przeszukuje nazwy i zawartość plików według daty, wieku i rozmiaru. Kliknij dwukrotnie wynik, aby od razu do niego przejść.
+
+26
+00:03:30,000 --> 00:03:35,500
+Ctrl+Shift+C porównuje dwa pliki wiersz po wierszu i koloruje każdą zmianę.
+
+27
+00:03:42,000 --> 00:03:49,038
+Synchronizacja dopasowuje kopię zapasową do źródła i pokazuje każde kopiowanie i usunięcie, zanim cokolwiek się stanie.
+
+28
+00:03:56,000 --> 00:04:02,654
+Czuje się w Windows jak w domu: prawdziwe menu kontekstowe, przeciąganie i upuszczanie oraz dyski sieciowe.
+
+29
+00:04:08,000 --> 00:04:18,115
+I dba o twoje pliki. Usunięte pliki trafiają do Kosza, pliki ZIP pozostają tylko do odczytu, a nic nie jest aktualizowane bez twojej zgody.
+
+30
+00:04:26,000 --> 00:04:31,115
+Wybierz własną powłokę, edytor i czcionkę, i uruchamiaj program razem z Windows.
+
+31
+00:04:36,000 --> 00:04:41,500
+Wszystko ma swój klawisz. F1 pokazuje je wszystkie, a F12 znajduje każde polecenie.
+
+32
+00:04:50,000 --> 00:04:56,269
+Darmowy, ilustrowany przewodnik prowadzi od pierwszego uruchomienia po ostatni skrót.
+
+33
+00:05:02,000 --> 00:05:07,500
+Kreaton Commander jest darmowy i open source, bez konta i bez reklam.
+
+34
+00:05:12,000 --> 00:05:14,423
+Kreaton Commander. Znajdź, kopiuj, gotowe.
+

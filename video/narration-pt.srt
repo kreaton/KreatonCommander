@@ -1,0 +1,137 @@
+﻿1
+00:00:00,800 --> 00:00:03,608
+O Kreaton Commander está agora em beta.
+[Texto gerado com IA]
+
+2
+00:00:05,500 --> 00:00:10,231
+Duas pastas lado a lado, e cada arquivo a uma tecla de distância.
+
+3
+00:00:10,500 --> 00:00:12,154
+Encontre. Copie. Pronto.
+
+4
+00:00:14,500 --> 00:00:18,462
+Primeiro, a janela inteira, uma parte de cada vez.
+
+5
+00:00:19,400 --> 00:00:23,362
+A barra de menus traz todos os comandos, com suas teclas.
+
+6
+00:00:24,900 --> 00:00:28,477
+As abas mantêm mais pastas abertas em cada lado.
+
+7
+00:00:30,400 --> 00:00:34,746
+A lista de unidades mostra o espaço livre em cada uma.
+
+8
+00:00:35,900 --> 00:00:41,015
+A barra de caminho. A azul é o painel em que você está.
+
+9
+00:00:41,400 --> 00:00:44,592
+A lista de arquivos. Os arquivos marcados ficam vermelhos.
+
+10
+00:00:46,900 --> 00:00:50,477
+A linha de status conta o que você marcou.
+
+11
+00:00:52,400 --> 00:00:56,362
+A linha de comando executa comandos direto nesta pasta.
+
+12
+00:00:57,900 --> 00:01:01,862
+Oito botões numerados, e você decide o que eles fazem.
+
+13
+00:01:03,400 --> 00:01:07,362
+E a versão, com atualizações quando você quiser.
+
+14
+00:01:09,000 --> 00:01:12,577
+O painel em que você está é a origem.
+
+15
+00:01:15,000 --> 00:01:17,808
+O outro painel é o destino.
+
+16
+00:01:21,000 --> 00:01:25,346
+F5 copia para o outro lado e F6 move. Tab troca os lados.
+
+17
+00:01:27,000 --> 00:01:36,731
+Marque arquivos com Insert e pressione F5 para copiá-los ou F6 para movê-los. Uma cópia na mesma pasta nunca sobrescreve nada.
+
+18
+00:01:40,000 --> 00:01:47,038
+F3 mostra qualquer arquivo: texto, hexadecimal ou imagens. Arquivos Markdown abrem totalmente formatados, como uma página da web.
+
+19
+00:01:53,000 --> 00:01:59,269
+Numa pasta longa, Ctrl+F mostra só os nomes que combinam com o que você digita.
+
+20
+00:02:04,000 --> 00:02:11,423
+Ctrl+D lista as pastas que você mais usa. A lista se monta sozinha, e você pode fixar seus favoritos.
+
+21
+00:02:17,000 --> 00:02:28,654
+Esqueceu uma tecla? Pressione F12 e digite parte de um nome. Enter executa o comando, e Alt com um número o coloca em um dos seus oito botões.
+
+22
+00:02:35,000 --> 00:02:44,731
+Ctrl+L vai para a linha de comando. Adicione um nome de arquivo ou o caminho completo com uma tecla, ou simplesmente solte arquivos nela.
+
+23
+00:02:48,000 --> 00:02:57,731
+Novidade da beta: arraste um link do navegador para uma pasta. Ele é salvo como atalho, com o nome da página.
+
+24
+00:03:02,000 --> 00:03:09,038
+Arquivos ZIP abrem como pastas. Olhe dentro, copie arquivos ou crie novos com Alt+F5.
+
+25
+00:03:15,000 --> 00:03:23,962
+Alt+F7 pesquisa nomes e o texto dentro dos arquivos, por data, idade e tamanho. Clique duas vezes num resultado para ir direto a ele.
+
+26
+00:03:30,000 --> 00:03:35,500
+Ctrl+Shift+C compara dois arquivos linha por linha e colore cada alteração.
+
+27
+00:03:42,000 --> 00:03:49,038
+Sincronizar deixa um backup igual à sua origem e mostra cada cópia e exclusão antes que qualquer coisa aconteça.
+
+28
+00:03:56,000 --> 00:04:02,654
+Ele se sente em casa no Windows: o menu de clique direito de verdade, arrastar e soltar, e unidades de rede.
+
+29
+00:04:08,000 --> 00:04:18,115
+E ele cuida dos seus arquivos. Arquivos excluídos vão para a Lixeira, arquivos ZIP ficam somente leitura, e nada é atualizado sem o seu sim.
+
+30
+00:04:26,000 --> 00:04:31,115
+Escolha seu próprio shell, editor e fonte, e inicie-o com o Windows.
+
+31
+00:04:36,000 --> 00:04:41,500
+Tudo tem uma tecla. F1 lista todas, e F12 encontra qualquer comando.
+
+32
+00:04:50,000 --> 00:04:56,269
+Um guia do usuário gratuito e ilustrado leva você da primeira execução ao último atalho.
+
+33
+00:05:02,000 --> 00:05:07,500
+O Kreaton Commander é gratuito e de código aberto, sem conta e sem anúncios.
+
+34
+00:05:12,000 --> 00:05:14,423
+Kreaton Commander. Encontre, copie, pronto.
+

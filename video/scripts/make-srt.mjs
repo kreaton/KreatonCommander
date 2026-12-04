@@ -14,6 +14,7 @@ const at = (line) => (line.at ?? beat.firstBeat + (line.beat * 60) / beat.bpm);
 
 // About 2.6 words a second, the pace of a calm narrator, and never into the next line.
 const WORDS_PER_SECOND = 2.6;
+const AI_NOTE = '[Text generated with AI]';
 const stamp = (s) => {
 	const ms = Math.round(s * 1000);
 	const p = (n, w = 2) => String(n).padStart(w, '0');
@@ -28,7 +29,8 @@ lines.forEach((line, i) => {
 	const next = i + 1 < lines.length ? at(lines[i + 1]) - 0.15 : start + 10;
 	const end = Math.min(start + words / WORDS_PER_SECOND + 0.5, next);
 	if (start + words / WORDS_PER_SECOND > next) console.warn(`Line ${i + 1} may be too long for its ${(next - start).toFixed(1)} s: ${line.text}`);
-	srt.push(`${i + 1}\n${stamp(start)} --> ${stamp(end)}\n${line.text}\n`);
+	// The first subtitle says the text is AI-generated. It goes in the .srt only, never in the .txt the voice reads.
+	srt.push(`${i + 1}\n${stamp(start)} --> ${stamp(end)}\n${line.text}${i === 0 ? `\n${AI_NOTE}` : ''}\n`);
 	txt.push(`${String(i + 1).padStart(2, '0')}\t${stamp(start).slice(3, 8)}\t${line.text}`);
 });
 writeFileSync(join(root, 'narration.srt'), srt.join('\n'), 'utf8');
