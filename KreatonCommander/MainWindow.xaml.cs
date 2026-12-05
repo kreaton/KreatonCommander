@@ -192,14 +192,15 @@ public partial class MainWindow : Window
             (Key.Tab, ModifierKeys.Control) => "NextTab",
             (Key.Tab, ctrlShift) => "PrevTab",
             (Key.T, ModifierKeys.Control) => "NewTab",
-            (Key.W, ModifierKeys.Control) => "CloseTab",
+            (Key.T, ctrlShift) => "CloseTab",
             (Key.D, ModifierKeys.Control) => "Hotlist",
             (Key.O, ModifierKeys.Control) => "BrowseFolder",
             (Key.F, ModifierKeys.Control) => "Filter",
             (Key.S, ctrlShift) => "Sync",
-            (Key.C, ctrlShift) when !inText => "CompareFiles",
+            (Key.C, ctrlShift) when !inText => "CopyPath",
+            (Key.C, ModifierKeys.Control | ModifierKeys.Alt) when !inText => "CompareFiles",
             (Key.E, ModifierKeys.Control) => "Explorer",
-            (Key.T, ctrlShift) => "Terminal",
+            (Key.T, ModifierKeys.Control | ModifierKeys.Alt) => "Terminal",
             (Key.N, ctrlShift) => "NetConnect",
             (Key.D, ctrlShift) => "NetDisconnect",
             (Key.H, ctrlShift) => "NetShare",
@@ -208,7 +209,7 @@ public partial class MainWindow : Window
             (Key.R, ModifierKeys.Control) => "Refresh",
             (Key.H, ModifierKeys.Control) => "ToggleHidden",
             (Key.U, ModifierKeys.Control) => "Swap",
-            (Key.OemPeriod, ModifierKeys.Control) => "SameFolder",
+            (Key.P, ModifierKeys.Control) => "SameFolder",
             (Key.C, ModifierKeys.Control) when !inText => "ClipCopy",
             (Key.X, ModifierKeys.Control) when !inText => "ClipCut",
             (Key.V, ModifierKeys.Control) when !inText => "ClipPaste",
@@ -262,6 +263,7 @@ public partial class MainWindow : Window
             case "ClipCopy": ClipboardSet(cut: false); break;
             case "ClipCut": ClipboardSet(cut: true); break;
             case "ClipPaste": await PasteAsync(); break;
+            case "CopyPath": CopyPathToClipboard(); break;
             case "NameToCmd": NameToCommandLine(fullPath: false); break;
             case "PathToCmd": NameToCommandLine(fullPath: true); break;
             case "FocusCmd": FocusCommandLine(); break;
@@ -763,6 +765,15 @@ public partial class MainWindow : Window
         // 2 = DROPEFFECT_MOVE, 5 = COPY|LINK (what Explorer uses for copy)
         data.SetData("Preferred DropEffect", new MemoryStream(BitConverter.GetBytes(cut ? 2 : 5)));
         Clipboard.SetDataObject(data, copy: true);
+    }
+
+    /// <summary>Ctrl+Shift+C: the full paths of the marked items (or the one under the cursor) as text, one per line.</summary>
+    private void CopyPathToClipboard()
+    {
+        var paths = _active.GetSelectedOrCurrent().Where(i => !i.IsParent).Select(i => i.FullPath).ToList();
+        if (paths.Count == 0) paths.Add(_active.CurrentPath);   // on "..": the folder itself
+        try { Clipboard.SetText(string.Join(Environment.NewLine, paths)); }
+        catch (System.Runtime.InteropServices.COMException) { }   // clipboard busy in another program
     }
 
     private async Task PasteAsync()

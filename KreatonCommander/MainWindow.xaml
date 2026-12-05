@@ -19,7 +19,7 @@
                 <MenuItem Header="_Copy..." InputGestureText="F5" Tag="Copy" Click="Cmd_Click"/>
                 <MenuItem Header="_Move..." InputGestureText="F6" Tag="Move" Click="Cmd_Click"/>
                 <MenuItem Header="_Rename..." InputGestureText="Shift+F6 / F2" Tag="Rename" Click="Cmd_Click"/>
-                <MenuItem Header="Comp_are files..." InputGestureText="Ctrl+Shift+C" Tag="CompareFiles" Click="Cmd_Click"
+                <MenuItem Header="Comp_are files..." InputGestureText="Ctrl+Alt+C" Tag="CompareFiles" Click="Cmd_Click"
                           ToolTip="Compare the file selected in the left panel with the one in the right panel, by line or by content"/>
                 <MenuItem Header="Pac_k into .zip / .gz..." InputGestureText="Alt+F5" Tag="Pack" Click="Cmd_Click"
                           ToolTip="Pack the marked files and folders (or the one under the cursor) into a zip file, or a single file into a .gz"/>
@@ -32,6 +32,8 @@
                 <MenuItem Header="Copy to clip_board" InputGestureText="Ctrl+C" Tag="ClipCopy" Click="Cmd_Click"/>
                 <MenuItem Header="Cu_t to clipboard" InputGestureText="Ctrl+X" Tag="ClipCut" Click="Cmd_Click"/>
                 <MenuItem Header="_Paste" InputGestureText="Ctrl+V" Tag="ClipPaste" Click="Cmd_Click"/>
+                <MenuItem Header="Copy pat_h to clipboard" InputGestureText="Ctrl+Shift+C" Tag="CopyPath" Click="Cmd_Click"
+                          ToolTip="Put the full path of the marked files and folders (or the one under the cursor) on the clipboard as text, one per line"/>
                 <Separator/>
                 <MenuItem Header="P_roperties" InputGestureText="Alt+Enter" Tag="Properties" Click="Cmd_Click"/>
                 <Separator/>
@@ -46,7 +48,7 @@
             </MenuItem>
             <MenuItem Header="_Tabs">
                 <MenuItem Header="_New tab" InputGestureText="Ctrl+T" Tag="NewTab" Click="Cmd_Click"/>
-                <MenuItem Header="_Close tab" InputGestureText="Ctrl+W" Tag="CloseTab" Click="Cmd_Click"/>
+                <MenuItem Header="_Close tab" InputGestureText="Ctrl+Shift+T" Tag="CloseTab" Click="Cmd_Click"/>
                 <MenuItem Header="Ne_xt tab" InputGestureText="Ctrl+Tab" Tag="NextTab" Click="Cmd_Click"/>
                 <MenuItem Header="_Previous tab" InputGestureText="Ctrl+Shift+Tab" Tag="PrevTab" Click="Cmd_Click"/>
             </MenuItem>
@@ -60,13 +62,13 @@
                           IsCheckable="True" Tag="ToggleHidden" Click="Cmd_Click"/>
                 <Separator/>
                 <MenuItem Header="S_wap panels" InputGestureText="Ctrl+U" Tag="Swap" Click="Cmd_Click"/>
-                <MenuItem Header="_Target = Source" InputGestureText="Ctrl+." Tag="SameFolder" Click="Cmd_Click"/>
+                <MenuItem Header="_Target = Source" InputGestureText="Ctrl+P" Tag="SameFolder" Click="Cmd_Click"/>
                 <Separator/>
                 <MenuItem Header="S_ynchronize other panel..." InputGestureText="Ctrl+Shift+S" Tag="Sync" Click="Cmd_Click"
                           ToolTip="Make the other panel's folder a copy of this one: copy new files, update older ones, delete extra ones. Shows the changes first."/>
                 <Separator/>
                 <MenuItem Header="Open in _Explorer" InputGestureText="Ctrl+E" Tag="Explorer" Click="Cmd_Click"/>
-                <MenuItem Header="Ter_minal here" InputGestureText="Ctrl+Shift+T" Tag="Terminal" Click="Cmd_Click"/>
+                <MenuItem Header="Ter_minal here" InputGestureText="Ctrl+Alt+T" Tag="Terminal" Click="Cmd_Click"/>
                 <Separator/>
                 <MenuItem Header="Go to command _line" InputGestureText="Ctrl+L" Tag="FocusCmd" Click="Cmd_Click"
                           ToolTip="Put the cursor in the command line at the bottom. Esc goes back to the panel."/>
