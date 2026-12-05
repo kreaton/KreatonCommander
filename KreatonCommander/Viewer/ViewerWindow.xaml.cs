@@ -2,8 +2,10 @@ using System.Globalization;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using KreatonCommander.Services;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
@@ -32,6 +34,7 @@ public partial class ViewerWindow : Window
     private bool _isMarkdown;
     private WebView2? _web;
     private Task<WebView2>? _webReady;
+    private FindHighlighter? _highlighter;
 
     public ViewerWindow(string path)
     {
@@ -39,6 +42,13 @@ public partial class ViewerWindow : Window
         HexViewer.ScrollBar = HexScroll;
         CheckEncodingMenu();
         LoadFile(path);
+        TextView.Loaded += (_, _) =>
+        {
+            if (_highlighter != null || AdornerLayer.GetAdornerLayer(TextView) is not { } layer) return;
+            _highlighter = new FindHighlighter(TextView);
+            layer.Add(_highlighter);
+            UpdateHighlights();
+        };
     }
 
     private void LoadFile(string path)
@@ -126,6 +136,7 @@ public partial class ViewerWindow : Window
         MenuMarkdown.IsChecked = mode == Mode.Markdown;
         MenuHex.IsChecked = mode == Mode.Hex;
         MenuImage.IsChecked = mode == Mode.Image;
+        RefreshHighlightsLater();
 
         if (mode == Mode.Text && decode)
         {
@@ -274,6 +285,7 @@ public partial class ViewerWindow : Window
         _encodingName = enc.EncodingName;
         TextView.Text = enc.GetString(_bytes, skip, _bytes.Length - skip);
         TextView.ScrollToHome();
+        UpdateHighlights();
     }
 
     private static (Encoding, int) Detect(byte[] b)
@@ -328,6 +340,31 @@ public partial class ViewerWindow : Window
         FindBar.Visibility = Visibility.Visible;
         FindBox.Focus();
         FindBox.SelectAll();
+        UpdateHighlights();
+    }
+
+    private StringComparison FindComparison =>
+        FindCase.IsChecked == true ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+
+    /// <summary>Marks every match of the find term in the text view while the find bar is open.</summary>
+    private void UpdateHighlights()
+    {
+        if (_highlighter == null) return;
+        if (FindBar.Visibility == Visibility.Visible)
+            _highlighter.Search(FindBox.Text, FindComparison);
+        else
+            _highlighter.Clear();
+    }
+
+    private void RefreshHighlightsLater() =>
+        Dispatcher.InvokeAsync(() => _highlighter?.Refresh(), DispatcherPriority.Loaded);
+
+    private string MatchCountText()
+    {
+        if (_highlighter == null || _highlighter.Count == 0) return "";
+        var total = _highlighter.Capped ? $"{_highlighter.Count:N0}+" : $"{_highlighter.Count:N0}";
+        int n = _highlighter.CurrentOrdinal;
+        return n > 0 ? $"match {n:N0} of {total}" : $"{total} {(_highlighter.Count == 1 ? "match" : "matches")}";
     }
 
     private void FindNext()
@@ -336,7 +373,7 @@ public partial class ViewerWindow : Window
         if (_mode != Mode.Text) SetMode(Mode.Text);
 
         var term = FindBox.Text;
-        var cmp = FindCase.IsChecked == true ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        var cmp = FindComparison;
         var text = TextView.Text;
         int start = Math.Min(text.Length, TextView.SelectionStart + TextView.SelectionLength);
         int idx = text.IndexOf(term, start, cmp);
@@ -354,13 +391,37 @@ public partial class ViewerWindow : Window
         TextView.Select(idx, term.Length);
         int line = TextView.GetLineIndexFromCharacterIndex(idx);
         if (line >= 0) TextView.ScrollToLine(line);
+        _highlighter?.SetCurrent(idx);
         UpdateStatus();
+        var count = MatchCountText();
+        if (count != "") StatusText.Text += "     " + count;
         if (wrapped) StatusText.Text += "     (search wrapped to top)";
     }
 
     private void FindBox_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter) { FindNext(); e.Handled = true; }
+    }
+
+    private void FindBox_TextChanged(object sender, TextChangedEventArgs e) => FindTermChanged();
+    private void FindCase_Click(object sender, RoutedEventArgs e) => FindTermChanged();
+
+    private void FindTermChanged()
+    {
+        if (_mode != Mode.Text) return;
+        UpdateHighlights();
+        UpdateStatus();
+        if (FindBox.Text.Length == 0) return;
+        var count = MatchCountText();
+        StatusText.Text += "     " + (count != "" ? count : $"\"{FindBox.Text}\" not found");
+    }
+
+    private void HideFind()
+    {
+        FindBar.Visibility = Visibility.Collapsed;
+        _highlighter?.Clear();
+        UpdateStatus();
+        FocusContent();
     }
 
     // ------------------------------------------------------------------ next / previous file
@@ -387,7 +448,7 @@ public partial class ViewerWindow : Window
         var mods = Keyboard.Modifiers;
         if (FindBox.IsKeyboardFocusWithin)
         {
-            if (e.Key == Key.Escape) { FindBar.Visibility = Visibility.Collapsed; FocusContent(); e.Handled = true; }
+            if (e.Key == Key.Escape) { HideFind(); e.Handled = true; }
             else if (e.Key == Key.F3) { FindNext(); e.Handled = true; }
             return;
         }
@@ -425,6 +486,7 @@ public partial class ViewerWindow : Window
         TextView.TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
         TextView.HorizontalScrollBarVisibility = wrap ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
         MenuWrap.IsChecked = wrap;
+        RefreshHighlightsLater();
     }
 
     private void ChangeFont(int delta)
@@ -432,6 +494,7 @@ public partial class ViewerWindow : Window
         TextView.FontSize = Math.Clamp(TextView.FontSize + delta, 7, 40);
         HexViewer.FontSize = TextView.FontSize;
         HexViewer.Redraw();
+        RefreshHighlightsLater();
         if (_web != null) _web.ZoomFactor = TextView.FontSize / 13.0;
     }
 
@@ -444,7 +507,7 @@ public partial class ViewerWindow : Window
     private void FontDown_Click(object sender, RoutedEventArgs e) => ChangeFont(-1);
     private void Find_Click(object sender, RoutedEventArgs e) => ShowFind();
     private void FindNext_Click(object sender, RoutedEventArgs e) => FindNext();
-    private void CloseFind_Click(object sender, RoutedEventArgs e) { FindBar.Visibility = Visibility.Collapsed; FocusContent(); }
+    private void CloseFind_Click(object sender, RoutedEventArgs e) => HideFind();
     private void Next_Click(object sender, RoutedEventArgs e) => Step(1);
     private void Prev_Click(object sender, RoutedEventArgs e) => Step(-1);
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
