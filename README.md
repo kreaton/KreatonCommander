@@ -37,7 +37,7 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 
 ### Files and folders
 
-- **Two panels with tabs:** Ctrl+T opens a tab, Ctrl+W closes it and Ctrl+Tab switches. Tabs are remembered between runs. The active panel's path bar is blue. When both panels show the same folder, both path bars turn red and say *(Same directory)*.
+- **Two panels with tabs:** Ctrl+T opens a tab, Ctrl+Shift+T closes it and Ctrl+Tab switches. Tabs are remembered between runs. The active panel's path bar is blue. When both panels show the same folder, both path bars turn red and say *(Same directory)*.
 - **Newest first:** folders open sorted by date, newest first, with subfolders before files. Click a column header to sort by it; click again to turn it around.
 - **Copy, move, delete, rename and new folder,** with progress and overwrite prompts. Copying into the same folder makes `name - copy 01.ext`.
 - **Remove empty folders** (Files menu): finds the folders with no files in them, inside the marked folders or the current folder, lists them and asks before removing them. A hidden file keeps its folder.
@@ -51,7 +51,7 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 ### Viewing, comparing and synchronizing
 
 - **F3 viewer** for text (with encoding detection), hex (any file size) and images. Markdown files (.md) open rendered, with tables, images and links; press 1 for the plain text and 2 to go back.
-- **Compare files** (Ctrl+Shift+C) compares the file selected in the left panel with the one in the right panel. *By line* shows the two side by side with changed, removed and added lines coloured, and F8 jumps to the next difference. *By content* compares the bytes and tells you whether the files are identical, or where they first differ.
+- **Compare files** (Ctrl+Alt+C) compares the file selected in the left panel with the one in the right panel. *By line* shows the two side by side with changed, removed and added lines coloured, and F8 jumps to the next difference. *By content* compares the bytes and tells you whether the files are identical, or where they first differ.
 - **Synchronize panels** (Ctrl+Shift+S) makes the other panel's folder a copy of the active one. It first asks whether to include all subfolders or only the files in the folder itself. It copies new files, updates files that are older in the other panel and deletes files that are only there; files that are newer in the other panel are left alone. Nothing changes until you have seen the counts and the full list and chosen **Sync**, and deleted files go to the Recycle Bin unless you untick it.
 - **Search** (Alt+F7) by name and/or text inside files, plain or regex. Open **Advanced search** to also limit by the date last modified (between two days), by age (older or newer than so many minutes, hours, days, weeks, months or years) and by size (between two sizes). When the section is folded away, its header shows which of these are still on. Double-click a result (or press Enter) to go to it in the active panel and close the search; **Go to file** goes there and keeps the results open.
 
@@ -62,7 +62,7 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 
 ### Command line and settings
 
-- **Command line** at the bottom, run by PowerShell by default. The note to its right shows which program runs it; click it to change it. Its dropdown, or Up/Down, has the last 10 commands, and `cd path` changes the panel's folder. **Ctrl+L** puts the cursor in it and Esc goes back to the panel. Ctrl+Enter adds the names of the marked files (or the one under the cursor) and Ctrl+Shift+Enter their full paths. You can also drop files on it from a panel or Explorer, or copy files (Ctrl+C) and paste them into it, which adds their full paths.
+- **Command line** at the bottom, run by PowerShell by default. The note to its right shows which program runs it; click it to change it. Its dropdown, or Up/Down, has the last 10 commands, and `cd path` changes the panel's folder. **Ctrl+L** puts the cursor in it and Esc goes back to the panel. Ctrl+Enter adds the names of the marked files (or the one under the cursor) and Ctrl+Shift+Enter their full paths. Ctrl+Shift+C (Files → Copy path to clipboard) puts those full paths on the clipboard as text instead, one per line. You can also drop files on it from a panel or Explorer, or copy files (Ctrl+C) and paste them into it, which adds their full paths.
 - **Settings** (Commands → Settings): the command-line program and its arguments, the F4 editor, hidden files, the file lists' font, size and line spacing (Segoe UI 9 pt by default, with a preview), and **Start with Windows**, which opens Kreaton Commander when you sign in. Uninstalling removes it again. A **hotkey** (Ctrl+Alt+K, or your own choice of Ctrl, Alt, Shift and Windows plus a letter or digit) starts Kreaton Commander, or brings it to the front if it's running. Settings says if another program or Windows already has the key. The key goes on the Start-menu shortcut, so Windows can start the app with it. A shortcut key can't include the Windows key, so a key with it only brings a running Kreaton Commander to the front.
 
 ## Keyboard shortcuts
@@ -78,24 +78,25 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 | New folder | F7 |
 | Pack into a .zip / .gz | Alt+F5 |
 | Delete (Recycle Bin) / delete permanently | F8 or Del / Shift+Del |
-| Compare the left and right file | Ctrl+Shift+C |
+| Compare the left and right file | Ctrl+Alt+C |
 | Mark / mark all / unmark all | Insert or Space / Ctrl+A / Ctrl+Shift+A |
 | Mark or unmark by pattern / invert | Num + / Num − / Num * |
-| New tab / close tab / next tab | Ctrl+T / Ctrl+W / Ctrl+Tab |
+| New tab / close tab / next tab | Ctrl+T / Ctrl+Shift+T / Ctrl+Tab |
 | Filter the panel by name (Esc clears) | Ctrl+F |
 | Most used folders | Ctrl+D |
 | Choose a folder for the active panel | Ctrl+O |
 | Search | Alt+F7 |
 | Drive list left / right | Alt+F1 / Alt+F2 |
-| Swap panels / other panel to this folder | Ctrl+U / Ctrl+. |
+| Swap panels / other panel to this folder | Ctrl+U / Ctrl+P |
 | Synchronize the other panel with this one | Ctrl+Shift+S |
-| Open the folder in Explorer / terminal here | Ctrl+E / Ctrl+Shift+T |
+| Open the folder in Explorer / terminal here | Ctrl+E / Ctrl+Alt+T |
 | Connect / disconnect a network drive | Ctrl+Shift+N / Ctrl+Shift+D |
 | Share this folder on the network | Ctrl+Shift+H |
 | Show hidden files / refresh | Ctrl+H / Ctrl+R |
 | Properties | Alt+Enter |
 | Go to the command line | Ctrl+L |
 | File name / full path to the command line | Ctrl+Enter / Ctrl+Shift+Enter |
+| Copy the full path to the clipboard as text | Ctrl+Shift+C |
 | Find a command, run it or put it on a button | F12 |
 | The eight buttons at the bottom | Alt+1 … Alt+8 |
 
