@@ -74,10 +74,10 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 | Open with Windows | Shift+Enter |
 | View / edit | F3 / F4 |
 | Copy / move to the other panel | F5 / F6 |
-| Rename | F2 or Shift+F6 |
+| Rename | F2 |
 | New folder | F7 |
 | Pack into a .zip / .gz | Alt+F5 |
-| Delete (Recycle Bin) / delete permanently | F8 or Del / Shift+Del |
+| Delete (Recycle Bin) / delete permanently | Del / Shift+Del |
 | Compare the left and right file | Ctrl+Alt+C |
 | Mark / mark all / unmark all | Insert or Space / Ctrl+A / Ctrl+Shift+A |
 | Mark or unmark by pattern / invert | Num + / Num − / Num * |

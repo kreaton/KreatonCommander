@@ -7,7 +7,7 @@ namespace KreatonCommander.Help;
 /// </summary>
 public sealed record MenuCommand(string Tag, string Name, string Keys, string Menu)
 {
-    /// <summary>The first of the alternative keys ("F8 / Del" → "F8"), for a button label.</summary>
+    /// <summary>The first of the alternative keys ("Del / Num ." → "Del"), for a button label.</summary>
     public string MainKey => Keys.Split(" / ")[0];
 
     /// <summary>True when every word of the query is part of the keys, the name or the menu.</summary>
