@@ -3,7 +3,9 @@ using Microsoft.VisualBasic.FileIO;
 
 namespace KreatonCommander.Services;
 
-public enum ConflictChoice { Overwrite, OverwriteAll, Skip, SkipAll, Cancel }
+/// <summary>OverwriteAllOlderOrSameSize: from here on, overwrite a target that is older than the source
+/// or has the same size; skip the rest.</summary>
+public enum ConflictChoice { Overwrite, OverwriteAll, OverwriteAllOlderOrSameSize, Skip, SkipAll, Cancel }
 
 public readonly record struct OpProgress(string CurrentItem, double Fraction);
 
@@ -231,9 +233,16 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
     {
         if (!File.Exists(dst)) return true;
         var choice = _conflictForAll ?? askConflict(src, dst);
-        if (choice is ConflictChoice.OverwriteAll or ConflictChoice.SkipAll) _conflictForAll = choice;
+        if (choice is ConflictChoice.OverwriteAll or ConflictChoice.OverwriteAllOlderOrSameSize or ConflictChoice.SkipAll)
+            _conflictForAll = choice;
         if (choice == ConflictChoice.Cancel) throw new OperationCanceledException();
         if (choice is ConflictChoice.Skip or ConflictChoice.SkipAll) return false;
+        if (choice == ConflictChoice.OverwriteAllOlderOrSameSize)
+        {
+            var s = new FileInfo(src);
+            var d = new FileInfo(dst);
+            if (d.LastWriteTimeUtc >= s.LastWriteTimeUtc && d.Length != s.Length) return false;
+        }
         ClearReadOnly(dst);
         return true;
     }
