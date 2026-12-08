@@ -64,7 +64,7 @@
                 <MenuItem Header="S_wap panels" InputGestureText="Ctrl+U" Tag="Swap" Click="Cmd_Click"/>
                 <MenuItem Header="_Target = Source" InputGestureText="Ctrl+P" Tag="SameFolder" Click="Cmd_Click"/>
                 <Separator/>
-                <MenuItem Header="S_ynchronize other panel..." InputGestureText="Ctrl+Shift+S" Tag="Sync" Click="Cmd_Click"
+                <MenuItem Header="S_ynchronize => target..." InputGestureText="Ctrl+Shift+S" Tag="Sync" Click="Cmd_Click"
                           ToolTip="Make the other panel's folder a copy of this one: copy new files, update older ones, delete extra ones. Shows the changes first."/>
                 <Separator/>
                 <MenuItem Header="Open in _Explorer" InputGestureText="Ctrl+E" Tag="Explorer" Click="Cmd_Click"/>
