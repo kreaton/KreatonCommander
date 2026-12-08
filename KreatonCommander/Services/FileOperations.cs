@@ -316,9 +316,16 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
 
     // ------------------------------------------------------------------ delete
 
+    /// <summary>
+    /// Asked (from the worker thread) with cloud files and folders that can't go to the Recycle Bin;
+    /// true deletes them permanently. Unset: they are reported as errors.
+    /// </summary>
+    public Func<IReadOnlyList<string>, bool>? ConfirmPermanentCloudDelete { get; init; }
+
     public void Delete(IReadOnlyList<string> paths, bool toRecycleBin, CancellationToken ct)
     {
         _totalBytes = paths.Count;
+        var notRecyclable = new List<string>();
         foreach (var path in paths)
         {
             ct.ThrowIfCancellationRequested();
@@ -326,21 +333,18 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
             try
             {
                 bool isDir = Directory.Exists(path);
-                if (toRecycleBin)
-                {
-                    if (isDir) FileSystem.DeleteDirectory(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
-                    else FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
-                }
-                else if (isDir)
-                {
-                    foreach (var f in new DirectoryInfo(path).EnumerateFiles("*", AllEntries))
-                        if (f.IsReadOnly) f.IsReadOnly = false;
-                    Directory.Delete(path, recursive: true);
-                }
+                if (!toRecycleBin) DeletePermanently(path, isDir);
+                // Windows deletes an online-only cloud file for good, without a word, when asked to recycle it
+                else if (!isDir && CloudFiles.IsOnlineOnly(File.GetAttributes(path))) notRecyclable.Add(path);
                 else
                 {
-                    ClearReadOnly(path);
-                    File.Delete(path);
+                    try
+                    {
+                        if (isDir) FileSystem.DeleteDirectory(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+                        else FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+                    }
+                    // e.g. iCloud Drive: "The operation is not supported by the cloud sync provider."
+                    catch (Exception) when (IsCloud(path)) { notRecyclable.Add(path); }
                 }
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
@@ -349,6 +353,52 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
             }
             _doneBytes++;
         }
+
+        if (notRecyclable.Count > 0)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (ConfirmPermanentCloudDelete?.Invoke(notRecyclable) == true)
+            {
+                foreach (var path in notRecyclable)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    Report(path, true);
+                    try { DeletePermanently(path, Directory.Exists(path)); }
+                    catch (Exception ex) when (!ct.IsCancellationRequested) { Errors.Add($"{path}: {ex.Message}"); }
+                }
+            }
+            else if (ConfirmPermanentCloudDelete == null)
+            {
+                foreach (var path in notRecyclable)
+                    Errors.Add($"{path}: cloud file, can't go to the Recycle Bin");
+            }
+        }
         Report("Done", true);
+    }
+
+    private static bool IsCloud(string path)
+    {
+        try
+        {
+            using var exposed = CloudFiles.ExposePlaceholders();
+            return (File.Exists(path) || Directory.Exists(path)) && CloudFiles.Of(path, File.GetAttributes(path)) != CloudState.None;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Deletes without the Recycle Bin. Works on online-only cloud files without downloading them.</summary>
+    private static void DeletePermanently(string path, bool isDir)
+    {
+        if (isDir)
+        {
+            foreach (var f in new DirectoryInfo(path).EnumerateFiles("*", AllEntries))
+                if (f.IsReadOnly) f.IsReadOnly = false;
+            Directory.Delete(path, recursive: true);
+        }
+        else
+        {
+            ClearReadOnly(path);
+            File.Delete(path);
+        }
     }
 }

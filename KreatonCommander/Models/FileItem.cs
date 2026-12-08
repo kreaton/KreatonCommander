@@ -54,6 +54,18 @@ public sealed class FileItem : INotifyPropertyChanged
 
     public bool IsArchiveEntry => ArchiveFile != null;
 
+    /// <summary>Whether this is a cloud file (OneDrive, iCloud ...) and if it is downloaded.</summary>
+    public CloudState Cloud { get; init; }
+
+    public bool IsCloud => Cloud != CloudState.None;
+
+    public string CloudTip => IsDirectory ? (IsCloud ? "Cloud folder" : "") : Cloud switch
+    {
+        CloudState.OnlineOnly => "Cloud file, only online (not downloaded)",
+        CloudState.Downloaded => "Cloud file, downloaded on this PC",
+        _ => "",
+    };
+
     private ImageSource? _icon;
     private bool _iconLoaded;
 
@@ -65,7 +77,8 @@ public sealed class FileItem : INotifyPropertyChanged
             if (!_iconLoaded && !IsParent)
             {
                 _iconLoaded = true;
-                _icon = ShellIcons.Get(FullPath, IsDirectory, IsArchiveEntry);
+                // An online-only file's own icon (.exe, .ico ...) would make Windows download it: use the type's icon.
+                _icon = ShellIcons.Get(FullPath, IsDirectory, IsArchiveEntry || Cloud == CloudState.OnlineOnly);
             }
             return _icon;
         }

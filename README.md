@@ -40,6 +40,7 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 - **Two panels with tabs:** Ctrl+T opens a tab, Ctrl+Shift+T closes it and Ctrl+Tab switches. Tabs are remembered between runs. The active panel's path bar is blue; Tab or a click anywhere in a panel, also on the empty space below the files, makes it the active one. When both panels show the same folder, both path bars turn red and say *(Same directory)*.
 - **Newest first:** folders open sorted by date, newest first, with subfolders before files. Click a column header to sort by it; click again to turn it around.
 - **Copy, move, delete, rename and new folder,** with progress and overwrite prompts. When a file already exists you can overwrite or skip it, do the same for all of them, or choose *Overwrite all older/same size*: from then on a file is replaced when it is older than the new one or the same size, and kept otherwise. Copying into the same folder makes `name - copy 01.ext`.
+- **Cloud files** (OneDrive, iCloud, Dropbox and others that use the Windows cloud files API) have a small cloud at the left of the Size column: blue when the file is only online, red when it is downloaded on this PC, grey for a cloud folder. Showing them never downloads anything. Deleting works on files that are only online too, without downloading them first. Cloud files that can't go to the Recycle Bin (iCloud Drive allows none, and a file that is only online can't go there either) are listed, and you're asked whether to delete them permanently.
 - **Remove empty folders** (Files menu): finds the folders with no files in them, inside the marked folders or the current folder, lists them and asks before removing them. A hidden file keeps its folder.
 - **Real Windows icons and the Windows right-click menu,** including *Send to*, *Open with* and *New*.
 - **Drag and drop:** between panels it copies; hold Shift to move. A folder dragged in from Explorer opens in the panel; hold Ctrl to copy or Shift to move into it instead. You can also drag files out to Explorer and other apps. Drag a link, the address bar or a tab from a web browser onto a panel and it is saved there as an Internet shortcut named after the page (`Page title.url`), which opens the page in your browser; drop it on a folder row to save it in that folder.
@@ -112,7 +113,7 @@ Press **F1** in the app for the full list, including the viewer's keys. It opens
 - Panels refresh by themselves when files change on disk.
 - In the Markdown view, links to other files open in the viewer and web links open in your browser. Scripts in a Markdown file never run.
 - Your tabs, window position, settings, command history and most used folders are kept in `%AppData%\KreatonCommander\settings.json`.
-- The **ⓘ** button at the top right opens About, with **Check for updates** and the keyboard shortcuts. The version is also at the bottom right of the window; hover over it to see the build time and commit.
+- The **ⓘ** button at the top right opens About, with **Check for updates** and the keyboard shortcuts. The version is also in the window's title bar and at the bottom right of the window; hover over the one at the bottom to see the build time and commit.
 
 ---
 
