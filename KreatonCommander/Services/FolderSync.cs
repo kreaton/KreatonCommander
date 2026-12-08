@@ -1,4 +1,3 @@
-using Microsoft.VisualBasic.FileIO;
 
 namespace KreatonCommander.Services;
 
@@ -228,8 +227,7 @@ public sealed class FolderSync
             if (!isDirectory && CloudFiles.IsOnlineOnly(File.GetAttributes(path)))
                 throw new IOException("Cloud file that is only online: it can't go to the Recycle Bin. " +
                                       "Untick the Recycle Bin to delete it permanently.");
-            if (isDirectory) FileSystem.DeleteDirectory(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
-            else FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+            RecycleBin.Send(path);   // errors become the sync's error list, no Windows dialog in between
             return;
         }
         if (isDirectory)
