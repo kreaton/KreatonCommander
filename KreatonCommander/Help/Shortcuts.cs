@@ -22,7 +22,7 @@ public static partial class Shortcuts
     [
         new("Panels", null,
         [
-            S("Tab", "Switch to the other panel"),
+            S("Tab / Click", "Switch to the other panel (a click on the empty space below the files works too)"),
             S("Enter", "Open folder, zip file or file"),
             S("Backspace / Ctrl+PgUp", "Parent folder"),
             S("Ctrl+PgDn", "Open folder under the cursor"),
@@ -84,7 +84,7 @@ public static partial class Shortcuts
             S("Ctrl+R", "Refresh"),
             S("Ctrl+H", "Show hidden and system files"),
             S("Ctrl+U", "Swap panels"),
-            S("Ctrl+Shift+S", "Synchronize the other panel with this one (shows the changes first)"),
+            S("Ctrl+Shift+S", "Synchronize => target: make the other panel a copy of this one (shows the changes first)"),
             S("Ctrl+P", "Other panel to this folder"),
             S("Ctrl+E", "Open this folder in Explorer"),
             S("Ctrl+Alt+T", "Terminal in this folder"),

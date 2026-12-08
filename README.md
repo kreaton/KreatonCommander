@@ -37,9 +37,9 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 
 ### Files and folders
 
-- **Two panels with tabs:** Ctrl+T opens a tab, Ctrl+Shift+T closes it and Ctrl+Tab switches. Tabs are remembered between runs. The active panel's path bar is blue. When both panels show the same folder, both path bars turn red and say *(Same directory)*.
+- **Two panels with tabs:** Ctrl+T opens a tab, Ctrl+Shift+T closes it and Ctrl+Tab switches. Tabs are remembered between runs. The active panel's path bar is blue; Tab or a click anywhere in a panel, also on the empty space below the files, makes it the active one. When both panels show the same folder, both path bars turn red and say *(Same directory)*.
 - **Newest first:** folders open sorted by date, newest first, with subfolders before files. Click a column header to sort by it; click again to turn it around.
-- **Copy, move, delete, rename and new folder,** with progress and overwrite prompts. Copying into the same folder makes `name - copy 01.ext`.
+- **Copy, move, delete, rename and new folder,** with progress and overwrite prompts. When a file already exists you can overwrite or skip it, do the same for all of them, or choose *Overwrite all older/same size*: from then on a file is replaced when it is older than the new one or the same size, and kept otherwise. Copying into the same folder makes `name - copy 01.ext`.
 - **Remove empty folders** (Files menu): finds the folders with no files in them, inside the marked folders or the current folder, lists them and asks before removing them. A hidden file keeps its folder.
 - **Real Windows icons and the Windows right-click menu,** including *Send to*, *Open with* and *New*.
 - **Drag and drop:** between panels it copies; hold Shift to move. A folder dragged in from Explorer opens in the panel; hold Ctrl to copy or Shift to move into it instead. You can also drag files out to Explorer and other apps. Drag a link, the address bar or a tab from a web browser onto a panel and it is saved there as an Internet shortcut named after the page (`Page title.url`), which opens the page in your browser; drop it on a folder row to save it in that folder.
@@ -52,7 +52,7 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 
 - **F3 viewer** for text (with encoding detection), hex (any file size) and images. Markdown files (.md) open rendered, with tables, images and links; press 1 for the plain text and 2 to go back.
 - **Compare files** (Ctrl+Alt+C) compares the file selected in the left panel with the one in the right panel. *By line* shows the two side by side with changed, removed and added lines coloured, and F8 jumps to the next difference. *By content* compares the bytes and tells you whether the files are identical, or where they first differ.
-- **Synchronize panels** (Ctrl+Shift+S) makes the other panel's folder a copy of the active one. It first asks whether to include all subfolders or only the files in the folder itself. It copies new files, updates files that are older in the other panel and deletes files that are only there; files that are newer in the other panel are left alone. Nothing changes until you have seen the counts and the full list and chosen **Sync**, and deleted files go to the Recycle Bin unless you untick it.
+- **Synchronize => target** (Commands menu, Ctrl+Shift+S) makes the other panel's folder a copy of the active one. It first asks whether to include all subfolders or only the files in the folder itself. It copies new files, updates files that are older in the other panel and deletes files that are only there; files that are newer in the other panel are left alone. Nothing changes until you have seen the counts and the full list and chosen **Sync**, and deleted files go to the Recycle Bin unless you untick it.
 - **Search** (Alt+F7) by name and/or text inside files, plain or regex. Open **Advanced search** to also limit by the date last modified (between two days), by age (older or newer than so many minutes, hours, days, weeks, months or years) and by size (between two sizes). When the section is folded away, its header shows which of these are still on. Double-click a result (or press Enter) to go to it in the active panel and close the search; **Go to file** goes there and keeps the results open.
 
 ### Drives and network
@@ -88,7 +88,7 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 | Search | Alt+F7 |
 | Drive list left / right | Alt+F1 / Alt+F2 |
 | Swap panels / other panel to this folder | Ctrl+U / Ctrl+P |
-| Synchronize the other panel with this one | Ctrl+Shift+S |
+| Synchronize => target (make the other panel a copy of this one) | Ctrl+Shift+S |
 | Open the folder in Explorer / terminal here | Ctrl+E / Ctrl+Alt+T |
 | Connect / disconnect a network drive | Ctrl+Shift+N / Ctrl+Shift+D |
 | Share this folder on the network | Ctrl+Shift+H |

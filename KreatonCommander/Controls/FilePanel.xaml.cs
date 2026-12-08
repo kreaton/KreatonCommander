@@ -975,8 +975,19 @@ public partial class FilePanel : UserControl
             e.Handled = true;
             return;
         }
+        // A click below the rows doesn't focus the grid by itself: make this the active panel,
+        // keeping its cursor where it was. Not on the scroll bar, so dragging the thumb still works.
+        if (item == null && !IsKeyboardFocusWithin && !IsInScrollBar(e.OriginalSource))
+            FocusList();
         _dragItem = item is { IsParent: false } ? item : null;
         _dragStart = e.GetPosition(FileGrid);
+    }
+
+    private static bool IsInScrollBar(object? source)
+    {
+        for (var d = source as DependencyObject; d != null; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+            if (d is System.Windows.Controls.Primitives.ScrollBar) return true;
+        return false;
     }
 
     private void FileGrid_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e) => _dragItem = null;
