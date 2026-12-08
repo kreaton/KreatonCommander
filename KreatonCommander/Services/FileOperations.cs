@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Microsoft.VisualBasic.FileIO;
 
 namespace KreatonCommander.Services;
 
@@ -338,13 +337,9 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
                 else if (!isDir && CloudFiles.IsOnlineOnly(File.GetAttributes(path))) notRecyclable.Add(path);
                 else
                 {
-                    try
-                    {
-                        if (isDir) FileSystem.DeleteDirectory(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
-                        else FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
-                    }
+                    try { RecycleBin.Send(path); }
                     // e.g. iCloud Drive: "The operation is not supported by the cloud sync provider."
-                    catch (Exception) when (IsCloud(path)) { notRecyclable.Add(path); }
+                    catch (IOException) when (IsCloud(path)) { notRecyclable.Add(path); }
                 }
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
