@@ -153,14 +153,34 @@
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
                 <DataGridTextColumn Header="Ext" Binding="{Binding Ext, Mode=OneWay}" Width="60" SortMemberPath="Ext"/>
-                <DataGridTextColumn Header="Size" Binding="{Binding SizeText, Mode=OneWay}" Width="110" SortMemberPath="Size">
-                    <DataGridTextColumn.ElementStyle>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="HorizontalAlignment" Value="Right"/>
-                            <Setter Property="Margin" Value="0,0,6,0"/>
-                        </Style>
-                    </DataGridTextColumn.ElementStyle>
-                </DataGridTextColumn>
+                <DataGridTemplateColumn Header="Size" Width="110" SortMemberPath="Size">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <!-- Cloud file: blue = only online, red = downloaded -->
+                                <TextBlock x:Name="CloudGlyph" Text="&#xE753;" Visibility="Collapsed"
+                                           FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="3,1,0,0"
+                                           Foreground="#1E78D7" ToolTip="{Binding CloudTip}" Background="Transparent"/>
+                                <TextBlock Text="{Binding SizeText, Mode=OneWay}" HorizontalAlignment="Right"
+                                           VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Cloud}" Value="OnlineOnly">
+                                    <Setter TargetName="CloudGlyph" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Cloud}" Value="Downloaded">
+                                    <Setter TargetName="CloudGlyph" Property="Visibility" Value="Visible"/>
+                                    <Setter TargetName="CloudGlyph" Property="Foreground" Value="#D13438"/>
+                                </DataTrigger>
+                                <!-- A folder's state says nothing about its files: neutral grey -->
+                                <DataTrigger Binding="{Binding IsDirectory}" Value="True">
+                                    <Setter TargetName="CloudGlyph" Property="Foreground" Value="#8A94A6"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
                 <DataGridTextColumn Header="Date" Binding="{Binding DateText, Mode=OneWay}" Width="125" SortMemberPath="Modified"/>
                 <DataGridTextColumn Header="Attr" Binding="{Binding AttrText, Mode=OneWay}" Width="45" SortMemberPath="Attributes"/>
             </DataGrid.Columns>

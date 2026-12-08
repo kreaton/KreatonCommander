@@ -75,6 +75,7 @@ public partial class MainWindow : Window
             await RightPanel.ReloadDrivesAsync();
         };
 
+        Title = "Kreaton Commander v" + BuildInfo.Version;
         VersionStatus.Text = "v" + BuildInfo.Version;
         VersionStatus.ToolTip = BuildInfo.Display;
         BackgroundUpdate.UpdateReady += v => Dispatcher.BeginInvoke(() => ShowUpdateReady(v));
@@ -447,9 +448,19 @@ public partial class MainWindow : Window
     {
         var items = _active.GetSelectedOrCurrent();
         if (items.Count == 0 || WarnIfArchive(_active)) return;
+        int cloud = items.Count(i => i.IsCloud);
+        bool allCloud = cloud == items.Count;
+        string fromCloud = allCloud ? " from the cloud" : "";
         var msg = permanent
-            ? $"Permanently delete {Describe(items)}?\n\nThis cannot be undone."
-            : $"Delete {Describe(items)} (to the Recycle Bin)?";
+            ? $"Permanently delete {Describe(items)}{fromCloud}?\n\nThis cannot be undone."
+            : $"Delete {Describe(items)}{fromCloud} (to the Recycle Bin)?";
+        if (allCloud)
+            msg += items.Count == 1
+                ? "\n\nIt is in the cloud: this deletes it there too, on all your devices."
+                : "\n\nThey are in the cloud: this deletes them there too, on all your devices.";
+        else if (cloud > 0)
+            msg += $"\n\n{cloud} of them {(cloud == 1 ? "is a cloud file" : "are cloud files")}: " +
+                   $"{(cloud == 1 ? "it is" : "they are")} deleted from the cloud too, on all your devices.";
         if (MessageBox.Show(this, msg, "Delete", MessageBoxButton.YesNo,
                 permanent ? MessageBoxImage.Warning : MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
@@ -530,12 +541,30 @@ public partial class MainWindow : Window
         await _active.NavigateAsync(_active.CurrentPath, Path.GetFileName(dst), focus: true);
     }
 
+    private static bool AskPermanentCloudDelete(Window owner, IReadOnlyList<string> paths)
+    {
+        const int shown = 10;
+        var lines = paths.Take(shown).Select(p => "    " + Path.GetFileName(p)).ToList();
+        if (paths.Count > shown) lines.Add($"    ... and {paths.Count - shown} more");
+        string what = paths.Count == 1 ? "This cloud file or folder" : $"These {paths.Count} cloud files and folders";
+        var msg = $"{what} can't go to the Recycle Bin: the cloud service doesn't allow it, " +
+                  "or the file is only online (not downloaded).\n\n" +
+                  $"{string.Join("\n", lines)}\n\n" +
+                  "Delete permanently? This also removes them from the cloud. " +
+                  "The cloud service may keep them for a while under Recently deleted on its web site.";
+        return MessageBox.Show(owner, msg, "Delete cloud files", MessageBoxButton.YesNo, MessageBoxImage.Warning)
+               == MessageBoxResult.Yes;
+    }
+
     private async Task RunWithProgressAsync(string title, Action<FileOperations, CancellationToken> work)
     {
         var dlg = new ProgressDialog(title) { Owner = this };
         var progress = new Progress<OpProgress>(dlg.Report);
         var op = new FileOperations(progress,
-            (src, dst) => Dispatcher.Invoke(() => OverwriteDialog.Ask(dlg, src, dst)));
+            (src, dst) => Dispatcher.Invoke(() => OverwriteDialog.Ask(dlg, src, dst)))
+        {
+            ConfirmPermanentCloudDelete = paths => Dispatcher.Invoke(() => AskPermanentCloudDelete(dlg, paths)),
+        };
         IsEnabled = false;
         dlg.Show();
         bool cancelled = false;

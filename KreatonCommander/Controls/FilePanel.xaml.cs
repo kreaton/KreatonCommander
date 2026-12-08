@@ -429,11 +429,13 @@ public partial class FilePanel : UserControl
             ReturnSpecialDirectories = false,
             AttributesToSkip = showHidden ? 0 : FileAttributes.Hidden | FileAttributes.System
         };
+        using var exposed = CloudFiles.ExposePlaceholders();   // to tell downloaded cloud files from normal ones
         foreach (var fsi in di.EnumerateFileSystemInfos("*", opts))
         {
             bool isDir = (fsi.Attributes & FileAttributes.Directory) != 0;
             list.Add(new FileItem(fsi.Name, fsi.FullName, isDir,
-                isDir ? -1 : ((FileInfo)fsi).Length, fsi.LastWriteTime, fsi.Attributes));
+                isDir ? -1 : ((FileInfo)fsi).Length, fsi.LastWriteTime, fsi.Attributes)
+                { Cloud = CloudFiles.Of(fsi.FullName, fsi.Attributes) });
         }
         return list;
     }
@@ -449,7 +451,8 @@ public partial class FilePanel : UserControl
             {
                 IncludeSubdirectories = false,
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName |
-                               NotifyFilters.LastWrite | NotifyFilters.Size
+                               NotifyFilters.LastWrite | NotifyFilters.Size |
+                               NotifyFilters.Attributes   // a cloud file downloaded or freed
             };
             FileSystemEventHandler h = (_, _) => ScheduleRefresh();
             w.Created += h;

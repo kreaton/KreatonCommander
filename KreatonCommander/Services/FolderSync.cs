@@ -224,6 +224,10 @@ public sealed class FolderSync
     {
         if (toRecycleBin)
         {
+            // Windows would delete it for good without a word: report it instead
+            if (!isDirectory && CloudFiles.IsOnlineOnly(File.GetAttributes(path)))
+                throw new IOException("Cloud file that is only online: it can't go to the Recycle Bin. " +
+                                      "Untick the Recycle Bin to delete it permanently.");
             if (isDirectory) FileSystem.DeleteDirectory(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
             else FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
             return;

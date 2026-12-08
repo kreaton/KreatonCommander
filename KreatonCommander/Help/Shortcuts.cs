@@ -53,7 +53,8 @@ public static partial class Shortcuts
 
     public static readonly ShortcutGroup[] Right =
     [
-        new("Files", "Copying into the same folder makes \"name - copy 01\". Zip files open like folders, read-only.",
+        new("Files", "Copying into the same folder makes \"name - copy 01\". Zip files open like folders, read-only. " +
+            "A cloud by the size: blue = only online, red = downloaded.",
         [
             S("F3", "View"),
             S("F4", "Edit"),
