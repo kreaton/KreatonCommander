@@ -19,6 +19,8 @@ public sealed class SearchResult
     public required string FullPath { get; init; }
     public required string Name { get; init; }
     public required string Folder { get; init; }
+    /// <summary>The searched folder this was found under (copy/move can keep the folders below it).</summary>
+    public string Root { get; init; } = "";
     public bool IsDirectory { get; init; }
     public long Size { get; init; }
     public DateTime Modified { get; init; }
@@ -55,6 +57,9 @@ public partial class SearchWindow : Window
 {
     private readonly Action<string> _goTo;
     private readonly Action<string> _view;
+    private readonly Func<Window, IReadOnlyList<DeleteTarget>, bool, Task<bool>> _delete;
+    private readonly Func<string> _defaultTarget;
+    private readonly Func<IReadOnlyList<TransferItem>, string, bool, bool, Task> _copy;
     private readonly ObservableCollection<SearchResult> _results = [];
     private readonly ConcurrentQueue<SearchResult> _pending = new();
     private readonly DispatcherTimer _flushTimer;
@@ -63,11 +68,16 @@ public partial class SearchWindow : Window
     private long _scanned;
     private volatile string _currentDir = "";
 
-    public SearchWindow(string folder, Action<string> goTo, Action<string> view)
+    public SearchWindow(string folder, Action<string> goTo, Action<string> view,
+        Func<Window, IReadOnlyList<DeleteTarget>, bool, Task<bool>> delete,
+        Func<string> defaultTarget, Func<IReadOnlyList<TransferItem>, string, bool, bool, Task> copy)
     {
         InitializeComponent();
         _goTo = goTo;
         _view = view;
+        _delete = delete;
+        _defaultTarget = defaultTarget;
+        _copy = copy;
         FolderBox.Text = folder;
         ResultsGrid.ItemsSource = _results;
         _flushTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
@@ -252,9 +262,10 @@ public partial class SearchWindow : Window
     private void RunSearch(string[] folders, string[] patterns, SearchFilter filter, EnumerationOptions options,
         Func<string, int>? matcher, Encoding encoding, bool skipBinary, CancellationToken ct)
     {
-        foreach (var root in folders)
+        foreach (var folder in folders)
         {
-            if (!Directory.Exists(root)) continue;
+            if (!Directory.Exists(folder)) continue;
+            var root = Path.GetFullPath(folder);
 
             var entries = new FileSystemEnumerable<SearchResult>(root,
                 (ref FileSystemEntry e) => new SearchResult
@@ -262,6 +273,7 @@ public partial class SearchWindow : Window
                     FullPath = e.ToFullPath(),
                     Name = e.FileName.ToString(),
                     Folder = e.Directory.ToString(),
+                    Root = root,
                     IsDirectory = e.IsDirectory,
                     Size = e.IsDirectory ? 0 : e.Length,
                     Modified = e.LastWriteTimeUtc.LocalDateTime
@@ -291,7 +303,7 @@ public partial class SearchWindow : Window
                         if (hit is { } h)
                             _pending.Enqueue(new SearchResult
                             {
-                                FullPath = r.FullPath, Name = r.Name, Folder = r.Folder, Size = r.Size,
+                                FullPath = r.FullPath, Name = r.Name, Folder = r.Folder, Root = r.Root, Size = r.Size,
                                 Modified = r.Modified, Line = h.Line, Preview = h.Preview
                             });
                     });
@@ -376,14 +388,121 @@ public partial class SearchWindow : Window
             GoToSelectedAndClose();
     }
 
-    private void ResultsGrid_PreviewKeyDown(object sender, KeyEventArgs e)
+    private async void ResultsGrid_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter) { GoToSelectedAndClose(); e.Handled = true; }
+        else if (e.Key == Key.Delete)
+        {
+            e.Handled = true;
+            await DeleteSelectedAsync(permanent: Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+        }
     }
+
+    private void ResultsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_cts == null && ResultsGrid.SelectedItems.Count > 1)
+            StatusText.Text = $"{ResultsGrid.SelectedItems.Count:N0} of {_results.Count:N0} selected";
+    }
+
+    /// <summary>
+    /// Deletes the selected results through the main window (same question, progress and cloud handling as
+    /// in the panels), then takes what is gone off the list.
+    /// </summary>
+    private async Task DeleteSelectedAsync(bool permanent)
+    {
+        if (_cts != null) { StatusText.Text = "Wait for the search to finish, or cancel it, before deleting."; return; }
+        var selected = ResultsGrid.SelectedItems.Cast<SearchResult>().ToList();
+        if (selected.Count == 0) return;
+
+        // A file inside a selected folder goes with the folder
+        var folders = selected.Where(r => r.IsDirectory).Select(r => r.FullPath.TrimEnd('\\') + "\\").ToList();
+        var targets = selected
+            .Where(r => !folders.Any(f => r.FullPath.StartsWith(f, StringComparison.OrdinalIgnoreCase)))
+            .Select(r => new DeleteTarget(r.FullPath, r.IsDirectory, IsCloud(r.FullPath)))
+            .ToList();
+
+        int index = ResultsGrid.SelectedIndex;
+        IsEnabled = false;
+        bool done;
+        try { done = await _delete(this, targets, permanent); }
+        finally { IsEnabled = true; }
+        Activate();
+        if (!done) { ResultsGrid.Focus(); return; }
+
+        int before = _results.Count;
+        foreach (var r in _results.Where(r => !File.Exists(r.FullPath) && !Directory.Exists(r.FullPath)).ToList())
+            _results.Remove(r);
+        StatusText.Text = $"{before - _results.Count:N0} deleted, {_results.Count:N0} left";
+        if (_results.Count > 0)
+        {
+            ResultsGrid.SelectedIndex = Math.Clamp(index, 0, _results.Count - 1);
+            ResultsGrid.ScrollIntoView(ResultsGrid.SelectedItem);
+        }
+        ResultsGrid.Focus();
+    }
+
+    private static bool IsCloud(string path)
+    {
+        try
+        {
+            using var exposed = CloudFiles.ExposePlaceholders();
+            return CloudFiles.Of(path, File.GetAttributes(path)) != CloudState.None;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>
+    /// Copies or moves the selected results: asks where to and whether to keep the folders below the search
+    /// folder (default) or put them all in one folder, then runs it through the main window.
+    /// </summary>
+    private async Task CopySelectedAsync(bool move)
+    {
+        if (_cts != null) { StatusText.Text = $"Wait for the search to finish, or cancel it, before {(move ? "moving" : "copying")}."; return; }
+        var selected = ResultsGrid.SelectedItems.Cast<SearchResult>().ToList();
+        if (selected.Count == 0) return;
+        var items = selected.Select(r => new TransferItem(r.FullPath, r.IsDirectory, r.Root)).ToList();
+
+        int dirs = selected.Count(r => r.IsDirectory), files = selected.Count - dirs;
+        string what = selected.Count == 1 ? $"\"{selected[0].Name}\""
+            : string.Join(" and ", new[] { files > 0 ? (files == 1 ? "1 file" : $"{files:N0} files") : null,
+                                           dirs > 0 ? (dirs == 1 ? "1 folder" : $"{dirs:N0} folders") : null }.OfType<string>());
+        if (SearchCopyDialog.Ask(this, move, what, _defaultTarget(), items[0]) is not { } answer) return;
+
+        string target;
+        try { target = Path.GetFullPath(Path.Combine(items[0].Root, answer.Target)); }
+        catch (Exception ex) { StatusText.Text = ex.Message; return; }
+
+        IsEnabled = false;
+        try { await _copy(items, target, answer.KeepFolders, move); }
+        finally { IsEnabled = true; }
+        Activate();
+
+        if (move)
+        {
+            int before = _results.Count;
+            foreach (var r in _results.Where(r => !File.Exists(r.FullPath) && !Directory.Exists(r.FullPath)).ToList())
+                _results.Remove(r);
+            StatusText.Text = $"{before - _results.Count:N0} moved to {target}, {_results.Count:N0} left";
+        }
+        else StatusText.Text = $"Copied to {target}";
+        ResultsGrid.Focus();
+    }
+
+    private async void Copy_Click(object sender, RoutedEventArgs e) => await CopySelectedAsync(move: false);
+    private async void Move_Click(object sender, RoutedEventArgs e) => await CopySelectedAsync(move: true);
+
+    private async void Delete_Click(object sender, RoutedEventArgs e) => await DeleteSelectedAsync(permanent: false);
+    private async void DeletePermanently_Click(object sender, RoutedEventArgs e) => await DeleteSelectedAsync(permanent: true);
+    private void SelectAll_Click(object sender, RoutedEventArgs e) { ResultsGrid.SelectAll(); ResultsGrid.Focus(); }
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.F3) { ViewSelected(); e.Handled = true; }
+        else if (e.Key is Key.F5 or Key.F6 && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            e.Handled = true;
+            _ = CopySelectedAsync(move: e.Key == Key.F6);
+        }
         else if (e.Key == Key.Escape)
         {
             if (_cts != null) _cts.Cancel();

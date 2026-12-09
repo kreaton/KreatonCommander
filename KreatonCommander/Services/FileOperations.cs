@@ -2,6 +2,9 @@ using System.Diagnostics;
 
 namespace KreatonCommander.Services;
 
+/// <summary>Something to delete; IsCloud changes the wording of the question.</summary>
+public sealed record DeleteTarget(string Path, bool IsDirectory, bool IsCloud);
+
 /// <summary>OverwriteAllOlderOrSameSize: from here on, overwrite a target that is older than the source
 /// or has the same size; skip the rest.</summary>
 public enum ConflictChoice { Overwrite, OverwriteAll, OverwriteAllOlderOrSameSize, Skip, SkipAll, Cancel }
@@ -79,6 +82,21 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
             pairs.Add((src, dst));
         }
         if (targetIsDir) Directory.CreateDirectory(target);
+        CopyOrMovePairs(pairs, move, ct);
+    }
+
+    /// <summary>
+    /// Copies or moves each source to its own full target path (Find Files: kept folders or flattened).
+    /// Missing parent folders are created. Same overwrite questions and progress as a normal copy.
+    /// </summary>
+    public void CopyOrMovePairs(IReadOnlyList<(string Src, string Dst)> plan, bool move, CancellationToken ct)
+    {
+        var pairs = new List<(string Src, string Dst)>();
+        foreach (var (src, dst) in plan)
+        {
+            try { Directory.CreateDirectory(Path.GetDirectoryName(dst)!); pairs.Add((src, dst)); }
+            catch (Exception ex) { Errors.Add($"{dst}: {ex.Message}"); }
+        }
 
         // Fast path: a move within one volume is just a rename.
         if (move)

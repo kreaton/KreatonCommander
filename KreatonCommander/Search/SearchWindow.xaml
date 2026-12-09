@@ -148,6 +148,11 @@
         </Grid>
 
         <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+            <Button DockPanel.Dock="Right" Content="De_lete (Del)" Padding="12,3" Margin="6,0,0,0" Click="Delete_Click"
+                    ToolTip="Delete the selected results (Shift+Del: permanently). Ctrl+A selects all."/>
+            <Button DockPanel.Dock="Right" Content="_Move (F6)" Padding="12,3" Margin="6,0,0,0" Click="Move_Click"/>
+            <Button DockPanel.Dock="Right" Content="C_opy (F5)" Padding="12,3" Margin="6,0,0,0" Click="Copy_Click"
+                    ToolTip="Copy the selected results; keep their folders below the search folder, or put them all in one"/>
             <Button DockPanel.Dock="Right" Content="_View (F3)" Padding="12,3" Margin="6,0,0,0" Click="View_Click"/>
             <Button DockPanel.Dock="Right" Content="_Go to file" Padding="12,3" Click="GoTo_Click"/>
             <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
@@ -155,9 +160,24 @@
 
         <DataGrid x:Name="ResultsGrid" Margin="0,8,0,0"
                   AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                  SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column"
+                  SelectionMode="Extended" SelectionUnit="FullRow" HeadersVisibility="Column"
                   GridLinesVisibility="None" AlternatingRowBackground="#FAFAFA"
-                  MouseDoubleClick="ResultsGrid_MouseDoubleClick" PreviewKeyDown="ResultsGrid_PreviewKeyDown">
+                  MouseDoubleClick="ResultsGrid_MouseDoubleClick" PreviewKeyDown="ResultsGrid_PreviewKeyDown"
+                  SelectionChanged="ResultsGrid_SelectionChanged">
+            <DataGrid.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="_Go to file" InputGestureText="Enter" Click="GoTo_Click"/>
+                    <MenuItem Header="_View" InputGestureText="F3" Click="View_Click"/>
+                    <Separator/>
+                    <MenuItem Header="_Copy to..." InputGestureText="F5" Click="Copy_Click"/>
+                    <MenuItem Header="_Move to..." InputGestureText="F6" Click="Move_Click"/>
+                    <Separator/>
+                    <MenuItem Header="Select _all" InputGestureText="Ctrl+A" Click="SelectAll_Click"/>
+                    <Separator/>
+                    <MenuItem Header="_Delete" InputGestureText="Del" Click="Delete_Click"/>
+                    <MenuItem Header="Delete _permanently" InputGestureText="Shift+Del" Click="DeletePermanently_Click"/>
+                </ContextMenu>
+            </DataGrid.ContextMenu>
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Name" Binding="{Binding Name, Mode=OneWay}" Width="200"/>
                 <DataGridTextColumn Header="Folder" Binding="{Binding Folder, Mode=OneWay}" Width="300"/>

@@ -108,6 +108,13 @@ public static partial class Shortcuts
             S("Ctrl+↑ / Ctrl+↓", "Move up or down (pins it)"),
             S("Del", "Take off the list"),
         ]),
+        new("Find Files (Alt+F7)", "Select several with Ctrl+Click, Shift+Click or Ctrl+A. Copy and move keep the folders below the search folder, or put all in one folder.",
+        [
+            S("Enter", "Go to the file and close the search"),
+            S("F3", "View"),
+            S("F5 / F6", "Copy / move the selected results"),
+            S("Del / Shift+Del", "Delete to the Recycle Bin / permanently"),
+        ]),
         new("Viewer (F3)", null,
         [
             S("1 / 2 / 3 / 4", "Text / Markdown / hex / image"),
