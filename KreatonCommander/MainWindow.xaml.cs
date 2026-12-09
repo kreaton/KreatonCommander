@@ -350,7 +350,8 @@ public partial class MainWindow : Window
             _search.Activate();
             return;
         }
-        _search = new SearchWindow(_active.RealFolder, GoToFile, path => new ViewerWindow(path).Show()) { Owner = this };
+        _search = new SearchWindow(_active.RealFolder, GoToFile, path => new ViewerWindow(path).Show(),
+            DeleteFromSearchAsync, DefaultTarget, CopyFromSearchAsync) { Owner = this };
         _search.Show();
     }
 
@@ -386,11 +387,14 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ file operations
 
-    private static string Describe(IReadOnlyList<FileItem> items)
+    private static string Describe(IReadOnlyList<FileItem> items) =>
+        Describe(items.Count == 1 ? items[0].Name : null,
+            items.Count(i => !i.IsDirectory), items.Count(i => i.IsDirectory));
+
+    /// <summary>"\"name\"" for one item, else "3 files and 1 folder".</summary>
+    private static string Describe(string? singleName, int files, int dirs)
     {
-        if (items.Count == 1) return $"\"{items[0].Name}\"";
-        int dirs = items.Count(i => i.IsDirectory);
-        int files = items.Count - dirs;
+        if (singleName != null) return $"\"{singleName}\"";
         var parts = new List<string>();
         if (files > 0) parts.Add(files == 1 ? "1 file" : $"{files} files");
         if (dirs > 0) parts.Add(dirs == 1 ? "1 folder" : $"{dirs} folders");
@@ -448,12 +452,26 @@ public partial class MainWindow : Window
     {
         var items = _active.GetSelectedOrCurrent();
         if (items.Count == 0 || WarnIfArchive(_active)) return;
+        var targets = items.Select(i => new DeleteTarget(i.FullPath, i.IsDirectory, i.IsCloud)).ToList();
+        if (await DeletePathsAsync(this, targets, permanent))
+            await RefreshBothAsync();
+    }
+
+    /// <summary>
+    /// Asks (owned by <paramref name="owner"/>), then deletes with progress: to the Recycle Bin, or permanently.
+    /// Cloud files that can't be recycled get their own question. False when the user said no.
+    /// </summary>
+    public async Task<bool> DeletePathsAsync(Window owner, IReadOnlyList<DeleteTarget> items, bool permanent)
+    {
+        if (items.Count == 0) return false;
         int cloud = items.Count(i => i.IsCloud);
         bool allCloud = cloud == items.Count;
         string fromCloud = allCloud ? " from the cloud" : "";
+        string what = Describe(items.Count == 1 ? Path.GetFileName(items[0].Path) : null,
+            items.Count(i => !i.IsDirectory), items.Count(i => i.IsDirectory));
         var msg = permanent
-            ? $"Permanently delete {Describe(items)}{fromCloud}?\n\nThis cannot be undone."
-            : $"Delete {Describe(items)}{fromCloud} (to the Recycle Bin)?";
+            ? $"Permanently delete {what}{fromCloud}?\n\nThis cannot be undone."
+            : $"Delete {what}{fromCloud} (to the Recycle Bin)?";
         if (allCloud)
             msg += items.Count == 1
                 ? "\n\nIt is in the cloud: this deletes it there too, on all your devices."
@@ -461,12 +479,36 @@ public partial class MainWindow : Window
         else if (cloud > 0)
             msg += $"\n\n{cloud} of them {(cloud == 1 ? "is a cloud file" : "are cloud files")}: " +
                    $"{(cloud == 1 ? "it is" : "they are")} deleted from the cloud too, on all your devices.";
-        if (MessageBox.Show(this, msg, "Delete", MessageBoxButton.YesNo,
+        if (MessageBox.Show(owner, msg, "Delete", MessageBoxButton.YesNo,
                 permanent ? MessageBoxImage.Warning : MessageBoxImage.Question) != MessageBoxResult.Yes)
-            return;
-        var paths = items.Select(i => i.FullPath).ToList();
+            return false;
+        var paths = items.Select(i => i.Path).ToList();
         await RunWithProgressAsync("Deleting", (op, ct) => op.Delete(paths, !permanent, ct));
+        return true;
+    }
+
+    /// <summary>For the search window: the folder F5 would suggest (the other panel's).</summary>
+    private string DefaultTarget() => AsFolderTarget(Other.InArchive ? Other.RealFolder : Other.CurrentPath);
+
+    /// <summary>For the search window: copy or move the planned pairs with progress, then refresh the panels.</summary>
+    private async Task CopyFromSearchAsync(IReadOnlyList<TransferItem> items, string target, bool keepFolders, bool move)
+    {
+        await RunWithProgressAsync(move ? "Moving" : "Copying", (op, ct) =>
+        {
+            var errors = new List<string>();
+            var plan = SearchTransfer.Plan(items, target, keepFolders, move, errors);
+            op.Errors.AddRange(errors);
+            op.CopyOrMovePairs(plan, move, ct);
+        });
         await RefreshBothAsync();
+    }
+
+    /// <summary>For the search window: delete, then refresh the panels, which may show what went.</summary>
+    private async Task<bool> DeleteFromSearchAsync(Window owner, IReadOnlyList<DeleteTarget> items, bool permanent)
+    {
+        if (!await DeletePathsAsync(owner, items, permanent)) return false;
+        await RefreshBothAsync();
+        return true;
     }
 
     /// <summary>
