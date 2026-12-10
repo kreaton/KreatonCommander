@@ -34,6 +34,20 @@ public sealed class AppSettings
     public double ListLineSpacing { get; set; } = ListFont.DefaultSpacing;
     /// <summary>The last commands typed in the command line, newest first.</summary>
     public List<string> CommandHistory { get; set; } = [];
+    /// <summary>The last names searched for in Find Files (Alt+F7), newest first.</summary>
+    public List<string> SearchHistory { get; set; } = [];
+
+    public const int SearchHistorySize = 10;
+
+    /// <summary>Puts a searched-for name first in the history (once), keeping the newest ten.</summary>
+    public void RecordSearch(string pattern)
+    {
+        pattern = pattern.Trim();
+        if (pattern.Length == 0) return;
+        SearchHistory.RemoveAll(p => string.Equals(p, pattern, StringComparison.OrdinalIgnoreCase));
+        SearchHistory.Insert(0, pattern);
+        if (SearchHistory.Count > SearchHistorySize) SearchHistory.RemoveRange(SearchHistorySize, SearchHistory.Count - SearchHistorySize);
+    }
     /// <summary>Last choice in Synchronize panels: subfolders too, or only this folder's files.</summary>
     public bool SyncSubfolders { get; set; } = true;
     public string Editor { get; set; } = "notepad.exe";

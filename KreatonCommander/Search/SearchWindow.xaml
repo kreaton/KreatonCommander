@@ -30,8 +30,10 @@
             </Grid.Resources>
 
             <Label Content="Search _for:" Target="{Binding ElementName=PatternBox}"/>
-            <TextBox x:Name="PatternBox" Grid.Column="1" Padding="2" Margin="0,2" Text="*"
-                     ToolTip="Wildcards separated by ; e.g. *.cs;*.xaml. A word without wildcards matches anywhere in the name."/>
+            <!-- Editable: type a name, or pick one of the last ten from the list (Alt+Down) -->
+            <ComboBox x:Name="PatternBox" Grid.Column="1" Padding="2" Margin="0,2" Text="*"
+                      IsEditable="True" IsTextSearchEnabled="False"
+                      ToolTip="Wildcards separated by ; e.g. *.cs;*.xaml. A word without wildcards matches anywhere in the name. The list holds the last ten searches."/>
 
             <Label Content="Search _in:" Grid.Row="1" Target="{Binding ElementName=FolderBox}"/>
             <DockPanel Grid.Row="1" Grid.Column="1" Margin="0,2">

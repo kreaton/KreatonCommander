@@ -351,7 +351,7 @@ public partial class MainWindow : Window
             return;
         }
         _search = new SearchWindow(_active.RealFolder, GoToFile, path => new ViewerWindow(path).Show(),
-            DeleteFromSearchAsync, DefaultTarget, CopyFromSearchAsync) { Owner = this };
+            DeleteFromSearchAsync, DefaultTarget, CopyFromSearchAsync, _settings) { Owner = this };
         _search.Show();
     }
 
