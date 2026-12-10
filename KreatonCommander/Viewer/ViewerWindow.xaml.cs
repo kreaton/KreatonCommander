@@ -19,7 +19,10 @@ public partial class ViewerWindow : Window
 
     private const int MaxTextBytes = 10 * 1024 * 1024;
     private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
-        { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".tif", ".tiff", ".webp", ".jxr", ".wdp" };
+        { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".tif", ".tiff", ".webp", ".jxr", ".wdp", ".heic", ".heif", ".hif" };
+
+    /// <summary>Decoded by Windows only with Microsoft's free HEIF Image Extensions (Microsoft Store).</summary>
+    private static readonly HashSet<string> HeifExtensions = new(StringComparer.OrdinalIgnoreCase) { ".heic", ".heif", ".hif" };
 
     private string _path = "";
     private long _length;
@@ -73,6 +76,17 @@ public partial class ViewerWindow : Window
             {
                 _bytes = [];
                 SetMode(Mode.Image);
+                return;
+            }
+            if (_isImage && HeifExtensions.Contains(Path.GetExtension(path)))
+            {
+                // Without the codec Windows can't decode it; say why instead of showing bytes
+                _bytes = [];
+                MenuImage.IsEnabled = false;
+                TextView.Text = "This HEIC/HEIF picture can't be shown: Windows needs Microsoft's free " +
+                                "\"HEIF Image Extensions\" (and \"HEVC Video Extensions\") from the Microsoft Store to read it.\n\n" +
+                                "Install them, then open the picture again.";
+                SetMode(Mode.Text, decode: false);
                 return;
             }
 

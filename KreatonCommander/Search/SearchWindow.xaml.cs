@@ -60,6 +60,7 @@ public partial class SearchWindow : Window
     private readonly Func<Window, IReadOnlyList<DeleteTarget>, bool, Task<bool>> _delete;
     private readonly Func<string> _defaultTarget;
     private readonly Func<IReadOnlyList<TransferItem>, string, bool, bool, Task> _copy;
+    private readonly AppSettings _settings;
     private readonly ObservableCollection<SearchResult> _results = [];
     private readonly ConcurrentQueue<SearchResult> _pending = new();
     private readonly DispatcherTimer _flushTimer;
@@ -70,7 +71,8 @@ public partial class SearchWindow : Window
 
     public SearchWindow(string folder, Action<string> goTo, Action<string> view,
         Func<Window, IReadOnlyList<DeleteTarget>, bool, Task<bool>> delete,
-        Func<string> defaultTarget, Func<IReadOnlyList<TransferItem>, string, bool, bool, Task> copy)
+        Func<string> defaultTarget, Func<IReadOnlyList<TransferItem>, string, bool, bool, Task> copy,
+        AppSettings settings)
     {
         InitializeComponent();
         _goTo = goTo;
@@ -78,11 +80,19 @@ public partial class SearchWindow : Window
         _delete = delete;
         _defaultTarget = defaultTarget;
         _copy = copy;
+        _settings = settings;
+        PatternBox.ItemsSource = _settings.SearchHistory.ToList();
+        if (_settings.SearchHistory.Count > 0) PatternBox.Text = _settings.SearchHistory[0];
         FolderBox.Text = folder;
         ResultsGrid.ItemsSource = _results;
         _flushTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         _flushTimer.Tick += (_, _) => Flush();
-        Loaded += (_, _) => { PatternBox.Focus(); PatternBox.SelectAll(); };
+        Loaded += (_, _) =>
+        {
+            // The typing part of the editable list: focus it with the text selected, so typing replaces it
+            if (PatternBox.Template.FindName("PART_EditableTextBox", PatternBox) is TextBox box) { box.Focus(); box.SelectAll(); }
+            else PatternBox.Focus();
+        };
     }
 
     public void SetFolder(string folder)
@@ -184,6 +194,7 @@ public partial class SearchWindow : Window
         if (_cts != null) return;
 
         var patterns = Wildcard.ParsePatterns(PatternBox.Text, wrapBareWords: true);
+        RememberPattern(PatternBox.Text);
         var folders = FolderBox.Text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(Environment.ExpandEnvironmentVariables).ToArray();
         if (folders.Length == 0) { StatusText.Text = "Enter a folder to search in."; return; }
@@ -257,6 +268,16 @@ public partial class SearchWindow : Window
         Flush();
         StatusText.Text = $"{outcome}: {_results.Count:N0} found, {_scanned:N0} entries scanned in {_clock.Elapsed.TotalSeconds:0.0} s";
         if (_results.Count > 0 && ResultsGrid.SelectedIndex < 0) ResultsGrid.SelectedIndex = 0;
+    }
+
+    /// <summary>Keeps the last ten names searched for, newest first, in the list and in the settings.</summary>
+    private void RememberPattern(string pattern)
+    {
+        var text = PatternBox.Text;
+        _settings.RecordSearch(pattern);
+        _settings.Save();
+        PatternBox.ItemsSource = _settings.SearchHistory.ToList();
+        PatternBox.Text = text;   // a new list must not change what is typed
     }
 
     private void RunSearch(string[] folders, string[] patterns, SearchFilter filter, EnumerationOptions options,
@@ -505,7 +526,8 @@ public partial class SearchWindow : Window
         }
         else if (e.Key == Key.Escape)
         {
-            if (_cts != null) _cts.Cancel();
+            if (PatternBox.IsDropDownOpen) PatternBox.IsDropDownOpen = false;   // just close the history list
+            else if (_cts != null) _cts.Cancel();
             else Close();
             e.Handled = true;
         }
