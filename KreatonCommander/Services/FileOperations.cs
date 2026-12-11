@@ -196,15 +196,20 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
                 catch (IOException) when (File.Exists(src)) { }
             }
 
-            if (length < StreamCopyThreshold)
+            // An online-only cloud file is downloaded to be copied; when it stays (copy), free it up again
+            using (move ? default : CloudFiles.FreeAfterReading(src))
             {
-                File.Copy(src, dst, overwrite: true);
-                _doneBytes += length;
+                if (length < StreamCopyThreshold)
+                {
+                    File.Copy(src, dst, overwrite: true);
+                    _doneBytes += length;
+                }
+                else
+                {
+                    StreamCopy(src, dst, ct);
+                }
             }
-            else
-            {
-                StreamCopy(src, dst, ct);
-            }
+            CloudFiles.ClearPinMarks(dst);
 
             if (move)
             {
