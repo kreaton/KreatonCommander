@@ -204,7 +204,9 @@ public sealed class FolderSync
                             var attr = File.GetAttributes(dst);
                             if (attr.HasFlag(FileAttributes.ReadOnly)) File.SetAttributes(dst, attr & ~FileAttributes.ReadOnly);
                         }
-                        File.Copy(src, dst, overwrite: true);   // keeps the source's last-write time
+                        using (CloudFiles.FreeAfterReading(src))   // an online-only source goes back to online-only
+                            File.Copy(src, dst, overwrite: true);   // keeps the source's last-write time
+                        CloudFiles.ClearPinMarks(dst);
                         break;
                 }
             }
