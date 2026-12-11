@@ -46,9 +46,9 @@
                 <CheckBox x:Name="HiddenCheck" Content="Include _hidden/system" IsChecked="True"/>
             </WrapPanel>
 
-            <CheckBox x:Name="TextCheck" Grid.Row="3" Content="Find _text:" Margin="0,0,8,0"/>
+            <Label Grid.Row="3" Content="Find _text:" Target="{Binding ElementName=FindTextBox}"/>
             <TextBox x:Name="FindTextBox" Grid.Row="3" Grid.Column="1" Padding="2" Margin="0,2"
-                     TextChanged="TextBox_TextChanged"/>
+                     ToolTip="Only files that contain this text. Leave it empty to search by name only."/>
 
             <WrapPanel Grid.Row="4" Grid.Column="1" Margin="0,4">
                 <CheckBox x:Name="CaseCheck" Content="_Case sensitive"/>
@@ -77,6 +77,7 @@
                         <ColumnDefinition/>
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
@@ -132,6 +133,11 @@
                         </ComboBox>
                         <TextBlock Style="{StaticResource Hint}" Text="Leave one empty for no limit. Finds files only."/>
                     </StackPanel>
+
+                    <CheckBox x:Name="EmptyCheck" Grid.Row="3" Content="Empty _folders only" Margin="0,4,0,0"
+                              Checked="Advanced_Changed" Unchecked="Advanced_Changed"/>
+                    <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Hint}" Margin="10,4,0,0"
+                               Text="Folders with no files in them, also none further down. Only the outermost is listed."/>
                 </Grid>
             </Expander>
 
