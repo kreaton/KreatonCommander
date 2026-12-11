@@ -29,6 +29,7 @@ public static partial class Shortcuts
             S("Shift+Enter", "Open with Windows (e.g. a zip in its own app)"),
             S("A–Z", "Jump to the next file starting with the letter (again: the one after)"),
             S("Ctrl+F", "Filter: show only names containing the text (Esc clears)"),
+            S("Alt+D", "Drive list of the source panel: type the drive letter, then Enter (Esc keeps the drive)"),
             S("Alt+F1 / Alt+F2", "Drive list, left / right panel (right-click a drive: properties)"),
             S("Right-click / Menu key", "Windows right-click menu"),
             S("Alt+Enter", "Properties"),

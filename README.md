@@ -37,7 +37,7 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 
 ### Files and folders
 
-- **Two panels with tabs:** Ctrl+T opens a tab, Ctrl+Shift+T closes it and Ctrl+Tab switches. Tabs are remembered between runs. The active panel's path bar is blue; Tab or a click anywhere in a panel, also on the empty space below the files, makes it the active one. When both panels show the same folder, both path bars turn red and say *(Same directory)*.
+- **Two panels with tabs:** Ctrl+T opens a tab, Ctrl+Shift+T closes it and Ctrl+Tab switches. Tabs are remembered between runs. The active panel's path bar is blue and says **Source**, the other one says **Target**, so you always see which way F5/F6 copy and move; Tab or a click anywhere in a panel, also on the empty space below the files, makes it the active one. When both panels show the same folder, both path bars turn red and say *(Same directory)*.
 - **Newest first:** folders open sorted by date, newest first, with subfolders before files. Click a column header to sort by it; click again to turn it around.
 - **Copy, move, delete, rename and new folder,** with progress and overwrite prompts. When a file already exists you can overwrite or skip it, do the same for all of them, or choose *Overwrite all older/same size*: from then on a file is replaced when it is older than the new one or the same size, and kept otherwise. Copying into the same folder makes `name - copy 01.ext`.
 - **Cloud files** (OneDrive, iCloud, Dropbox and others that use the Windows cloud files API) have a small cloud at the left of the Size column: blue when the file is only online, red when it is downloaded on this PC, grey for a cloud folder. Showing them never downloads anything. Deleting works on files that are only online too, without downloading them first. Cloud files that can't go to the Recycle Bin (iCloud Drive allows none, and a file that is only online can't go there either) are listed, and you're asked whether to delete them permanently. Copying a file that is only online downloads it to read it, then makes it online-only again, so no downloaded copy is left behind; moving works from iCloud Drive too.
@@ -87,6 +87,7 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 | Most used folders | Ctrl+D |
 | Choose a folder for the active panel | Ctrl+O |
 | Search | Alt+F7 |
+| Change drive in the source panel (type the letter, Enter) | Alt+D |
 | Drive list left / right | Alt+F1 / Alt+F2 |
 | Swap panels / other panel to this folder | Ctrl+U / Ctrl+P |
 | Synchronize => target (make the other panel a copy of this one) | Ctrl+Shift+S |

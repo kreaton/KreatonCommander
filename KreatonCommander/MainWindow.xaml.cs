@@ -202,6 +202,7 @@ public partial class MainWindow : Window
             (Key.N, ctrlShift) => "NetConnect",
             (Key.D, ctrlShift) => "NetDisconnect",
             (Key.H, ctrlShift) => "NetShare",
+            (Key.D, ModifierKeys.Alt) => "DriveActive",
             (Key.F1, ModifierKeys.Alt) => "DriveLeft",
             (Key.F2, ModifierKeys.Alt) => "DriveRight",
             (Key.R, ModifierKeys.Control) => "Refresh",
@@ -252,6 +253,7 @@ public partial class MainWindow : Window
             case "Filter": _active.ShowFilter(); break;
             case "Sync": await SyncPanelsAsync(); break;
             case "CompareFiles": CompareFiles(); break;
+            case "DriveActive": _active.OpenDriveList(); break;
             case "DriveLeft": LeftPanel.OpenDriveList(); break;
             case "DriveRight": RightPanel.OpenDriveList(); break;
             case "Refresh": await _active.RefreshAsync(focus: true); break;

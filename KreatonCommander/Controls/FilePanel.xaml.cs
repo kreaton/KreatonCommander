@@ -186,6 +186,16 @@ public partial class FilePanel : UserControl
             ? (!_isActive ? SameInactiveText : InArchive ? SameArchiveText : SameActiveText)
             : (!_isActive ? InactiveHeaderText : InArchive ? ActiveArchiveHeaderText : ActiveHeaderText);
         SameFolderNote.Foreground = PathBox.Foreground;
+
+        // Source (the active panel, where F5/F6 copy from) or target, in the bar's own colours
+        RoleBar.Background = PathBox.Background;
+        RoleText.Text = _isActive ? "Source" : "Target";
+        RolePill.Background = _isActive ? PathBox.Foreground : Brushes.Transparent;
+        RolePill.BorderBrush = PathBox.Foreground;
+        RoleText.Foreground = _isActive ? PathBox.Background : PathBox.Foreground;
+        RolePill.ToolTip = _isActive
+            ? "Source: the active panel. Copy (F5) and Move (F6) take the files from here."
+            : "Target: Copy (F5) and Move (F6) put the files here. Click the panel or press Tab to make it the source.";
         SameFolderNote.Visibility = _sameAsOther ? Visibility.Visible : Visibility.Collapsed;
         PlaceSameFolderNote();
         PathBox.CaretBrush = PathBox.Foreground;
@@ -533,16 +543,30 @@ public partial class FilePanel : UserControl
         finally { _suppressDriveChange = false; }
     }
 
+    private DriveEntry? _driveBeforeList;
+
     public void OpenDriveList()
     {
         DriveCombo.Focus();
         DriveCombo.IsDropDownOpen = true;
     }
 
+    /// <summary>Esc in the open drive list keeps the drive (the arrow keys already moved the selection).</summary>
+    private void DriveCombo_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || !DriveCombo.IsDropDownOpen) return;
+        _suppressDriveChange = true;
+        try { DriveCombo.SelectedItem = _driveBeforeList; }
+        finally { _suppressDriveChange = false; }
+        DriveCombo.IsDropDownOpen = false;
+        e.Handled = true;
+    }
+
     private void DriveCombo_DropDownOpened(object? sender, EventArgs e)
     {
         LoadDrives();
         UpdateDriveCombo();
+        _driveBeforeList = DriveCombo.SelectedItem as DriveEntry;
         WidenDropDown();
     }
 
