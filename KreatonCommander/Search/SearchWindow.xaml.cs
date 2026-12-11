@@ -100,9 +100,6 @@ public partial class SearchWindow : Window
         if (_cts == null) FolderBox.Text = folder;
     }
 
-    private void TextBox_TextChanged(object sender, TextChangedEventArgs e) =>
-        TextCheck.IsChecked = FindTextBox.Text.Length > 0;
-
     // ------------------------------------------------------------------ advanced
 
     // Filling in a criterion ticks it; clearing it unticks it
@@ -123,6 +120,7 @@ public partial class SearchWindow : Window
         if (DateCheck.IsChecked == true) on.Add("date");
         if (AgeCheck.IsChecked == true) on.Add("age");
         if (SizeCheck.IsChecked == true) on.Add("size");
+        if (EmptyCheck.IsChecked == true) on.Add("empty folders");
         AdvancedSummary.Text = !AdvancedExpander.IsExpanded && on.Count > 0 ? "   (on: " + string.Join(", ", on) + ")" : "";
     }
 
@@ -199,9 +197,12 @@ public partial class SearchWindow : Window
             .Select(Environment.ExpandEnvironmentVariables).ToArray();
         if (folders.Length == 0) { StatusText.Text = "Enter a folder to search in."; return; }
         if (ReadFilter() is not { } filter) return;
+        bool emptyFolders = EmptyCheck.IsChecked == true;
+        if (emptyFolders && FindTextBox.Text.Length > 0) { StatusText.Text = "Empty folders contain no text: clear Find text, or untick Empty folders only."; return; }
+        if (emptyFolders && SizeCheck.IsChecked == true) { StatusText.Text = "A size finds files only: untick Size between, or Empty folders only."; return; }
 
         Func<string, int>? matcher = null;
-        if (TextCheck.IsChecked == true && FindTextBox.Text.Length > 0)
+        if (FindTextBox.Text.Length > 0)
         {
             var text = FindTextBox.Text;
             bool caseSensitive = CaseCheck.IsChecked == true;
@@ -252,7 +253,11 @@ public partial class SearchWindow : Window
         string outcome;
         try
         {
-            await Task.Run(() => RunSearch(folders, patterns, filter, options, matcher, encoding, skipBinary, ct), ct);
+            await Task.Run(() =>
+            {
+                if (emptyFolders) RunEmptyFolderSearch(folders, patterns, filter, options, ct);
+                else RunSearch(folders, patterns, filter, options, matcher, encoding, skipBinary, ct);
+            }, ct);
             outcome = "Done";
         }
         catch (OperationCanceledException) { outcome = "Cancelled"; }
@@ -329,6 +334,82 @@ public partial class SearchWindow : Window
                             });
                     });
             }
+        }
+    }
+
+    /// <summary>
+    /// Finds folders with no files in them at any depth. A folder that holds only empty folders is empty too,
+    /// and then only it is listed, not the ones inside it, so deleting it removes the whole empty tree.
+    /// Every file counts, hidden or not; links and junctions count as content and are not followed.
+    /// </summary>
+    private void RunEmptyFolderSearch(string[] folders, string[] patterns, SearchFilter filter,
+        EnumerationOptions options, CancellationToken ct)
+    {
+        var scan = new EnumerationOptions { IgnoreInaccessible = false, AttributesToSkip = 0, ReturnSpecialDirectories = false };
+        bool recurse = options.RecurseSubdirectories;
+        var skip = options.AttributesToSkip;
+
+        foreach (var folder in folders)
+        {
+            if (!Directory.Exists(folder)) continue;
+            var root = Path.GetFullPath(folder);
+            var found = new List<SearchResult>();
+            Scan(new DirectoryInfo(root), true, found);
+            foreach (var r in found) _pending.Enqueue(r);
+
+            // Returns whether the folder is empty. Results for its subtree go to 'found' (the outermost
+            // empty folders) and are passed on once it is known that no folder above them is empty.
+            bool Scan(DirectoryInfo dir, bool isRoot, List<SearchResult> output)
+            {
+                ct.ThrowIfCancellationRequested();
+                _currentDir = dir.FullName;
+                var below = new List<SearchResult>();
+                bool empty = true;
+                try
+                {
+                    foreach (var fsi in dir.EnumerateFileSystemInfos("*", scan))
+                    {
+                        Interlocked.Increment(ref _scanned);
+                        if (fsi is not DirectoryInfo sub || IsLink(sub)) { empty = false; continue; }
+                        // Without subfolders only the search folder's own folders are listed, but they are still looked into
+                        if (!Scan(sub, false, below)) empty = false;
+                    }
+                }
+                catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+                {
+                    empty = false;   // can't look inside: never call it empty
+                }
+
+                bool listed = !isRoot && empty && Lists(dir);
+                if (listed) output.Add(Result(dir));
+                else if (!isRoot && !recurse) { }   // a folder further down is not listed without subfolders
+                else output.AddRange(below);
+                if (!empty && output != found)
+                {
+                    // Nothing above can be empty any more: hand these on now, so results appear while searching
+                    foreach (var r in output) _pending.Enqueue(r);
+                    output.Clear();
+                }
+                return empty;
+            }
+
+            bool Lists(DirectoryInfo dir) =>
+                (dir.Attributes & skip) == 0 &&
+                (filter.IsEmpty || filter.Matches(dir.LastWriteTimeUtc, 0, isDirectory: true)) &&
+                Wildcard.IsMatch(dir.Name, patterns);
+
+            SearchResult Result(DirectoryInfo dir) => new()
+            {
+                FullPath = dir.FullName, Name = dir.Name, Folder = dir.Parent?.FullName ?? "", Root = root,
+                IsDirectory = true, Modified = dir.LastWriteTime
+            };
+        }
+
+        static bool IsLink(DirectoryInfo d)
+        {
+            if ((d.Attributes & FileAttributes.ReparsePoint) == 0) return false;
+            try { return d.LinkTarget != null; }   // a symbolic link or junction; cloud folders have no target
+            catch { return true; }
         }
     }
 
