@@ -30,7 +30,7 @@
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,2">
             <ComboBox x:Name="DriveCombo" Width="150" DisplayMemberPath="Display"
                       SelectionChanged="DriveCombo_SelectionChanged" DropDownOpened="DriveCombo_DropDownOpened"
-                      DropDownClosed="DriveCombo_DropDownClosed"
+                      DropDownClosed="DriveCombo_DropDownClosed" PreviewKeyDown="DriveCombo_PreviewKeyDown"
                       PreviewMouseRightButtonUp="DriveCombo_PreviewMouseRightButtonUp"
                       ToolTip="Drives. Right-click a drive for its Windows properties.">
                 <ComboBox.ItemContainerStyle>
@@ -51,7 +51,14 @@
             <TextBlock x:Name="FreeSpaceText" VerticalAlignment="Center" Margin="8,0" Foreground="#666"/>
         </DockPanel>
 
-        <Grid DockPanel.Dock="Top">
+        <!-- The path bar: "Source" or "Target" at the left, then the path -->
+        <DockPanel DockPanel.Dock="Top">
+        <Border x:Name="RoleBar" DockPanel.Dock="Left" Padding="6,0,0,0">
+            <Border x:Name="RolePill" CornerRadius="3" BorderThickness="1" Padding="6,0,6,1" VerticalAlignment="Center">
+                <TextBlock x:Name="RoleText" FontSize="11" FontWeight="SemiBold"/>
+            </Border>
+        </Border>
+        <Grid>
             <TextBox x:Name="PathBox" Padding="6,4" BorderThickness="0"
                      FontWeight="SemiBold" KeyDown="PathBox_KeyDown"
                      TextChanged="PathBox_TextChanged" SizeChanged="PathBox_SizeChanged"/>
@@ -59,6 +66,7 @@
             <TextBlock x:Name="SameFolderNote" Text="(Same directory)" IsHitTestVisible="False" Visibility="Collapsed"
                        HorizontalAlignment="Left" VerticalAlignment="Center" FontStyle="Italic"/>
         </Grid>
+        </DockPanel>
 
         <!-- Ctrl+F: show only names containing the typed text -->
         <Border x:Name="FilterBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="#FFF4D6"
