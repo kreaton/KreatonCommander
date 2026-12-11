@@ -185,9 +185,15 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
 
             if (move && SameVolume(src, dst))
             {
-                File.Move(src, dst, overwrite: true);
-                _doneBytes += length;
-                return;
+                try
+                {
+                    File.Move(src, dst, overwrite: true);
+                    _doneBytes += length;
+                    return;
+                }
+                // A cloud provider (iCloud Drive) refuses renaming a file out of its folder:
+                // "The operation is not supported by the cloud sync provider." Copy and delete instead.
+                catch (IOException) when (File.Exists(src)) { }
             }
 
             if (length < StreamCopyThreshold)
