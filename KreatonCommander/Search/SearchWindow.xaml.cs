@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Enumeration;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -26,6 +27,9 @@ public sealed class SearchResult
     public DateTime Modified { get; init; }
     public int? Line { get; init; }
     public string? Preview { get; init; }
+    /// <summary>Duplicate search: the number of the group of identical files (1, 2, ...); 0 otherwise.</summary>
+    public int Group { get; init; }
+    public bool OddGroup => Group % 2 == 1;
     public string SizeText => IsDirectory ? "<DIR>" : Fmt.Size(Size);
 }
 
@@ -68,6 +72,7 @@ public partial class SearchWindow : Window
     private CancellationTokenSource? _cts;
     private long _scanned;
     private volatile string _currentDir = "";
+    private string _summary = "";
 
     public SearchWindow(string folder, Action<string> goTo, Action<string> view,
         Func<Window, IReadOnlyList<DeleteTarget>, bool, Task<bool>> delete,
@@ -121,6 +126,7 @@ public partial class SearchWindow : Window
         if (AgeCheck.IsChecked == true) on.Add("age");
         if (SizeCheck.IsChecked == true) on.Add("size");
         if (EmptyCheck.IsChecked == true) on.Add("empty folders");
+        if (DuplicateCheck.IsChecked == true) on.Add("duplicates");
         AdvancedSummary.Text = !AdvancedExpander.IsExpanded && on.Count > 0 ? "   (on: " + string.Join(", ", on) + ")" : "";
     }
 
@@ -200,6 +206,9 @@ public partial class SearchWindow : Window
         bool emptyFolders = EmptyCheck.IsChecked == true;
         if (emptyFolders && FindTextBox.Text.Length > 0) { StatusText.Text = "Empty folders contain no text: clear Find text, or untick Empty folders only."; return; }
         if (emptyFolders && SizeCheck.IsChecked == true) { StatusText.Text = "A size finds files only: untick Size between, or Empty folders only."; return; }
+        bool duplicates = DuplicateCheck.IsChecked == true;
+        if (duplicates && emptyFolders) { StatusText.Text = "Untick either Empty folders only or Duplicate files only."; return; }
+        if (duplicates && FindTextBox.Text.Length > 0) { StatusText.Text = "Duplicates are found by content: clear Find text, or untick Duplicate files only."; return; }
 
         Func<string, int>? matcher = null;
         if (FindTextBox.Text.Length > 0)
@@ -243,6 +252,7 @@ public partial class SearchWindow : Window
         _results.Clear();
         _pending.Clear();
         _scanned = 0;
+        _summary = "";
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
         StartButton.IsEnabled = false;
@@ -256,6 +266,7 @@ public partial class SearchWindow : Window
             await Task.Run(() =>
             {
                 if (emptyFolders) RunEmptyFolderSearch(folders, patterns, filter, options, ct);
+                else if (duplicates) RunDuplicateSearch(folders, patterns, filter, options, ct);
                 else RunSearch(folders, patterns, filter, options, matcher, encoding, skipBinary, ct);
             }, ct);
             outcome = "Done";
@@ -271,7 +282,7 @@ public partial class SearchWindow : Window
             CancelButton.IsEnabled = false;
         }
         Flush();
-        StatusText.Text = $"{outcome}: {_results.Count:N0} found, {_scanned:N0} entries scanned in {_clock.Elapsed.TotalSeconds:0.0} s";
+        StatusText.Text = $"{outcome}: {_results.Count:N0} found, {_scanned:N0} entries scanned in {_clock.Elapsed.TotalSeconds:0.0} s{_summary}";
         if (_results.Count > 0 && ResultsGrid.SelectedIndex < 0) ResultsGrid.SelectedIndex = 0;
     }
 
@@ -411,6 +422,122 @@ public partial class SearchWindow : Window
             try { return d.LinkTarget != null; }   // a symbolic link or junction; cloud folders have no target
             catch { return true; }
         }
+    }
+
+    /// <summary>
+    /// Finds files with the same content, whatever their names and dates. Files are first grouped by size;
+    /// within a size, by a SHA-256 of the first 64 KB, and those still alike by a SHA-256 of the whole file.
+    /// Groups are listed largest files first. Empty files and online-only cloud files (which would have to be
+    /// downloaded to be read) are left out.
+    /// </summary>
+    private void RunDuplicateSearch(string[] folders, string[] patterns, SearchFilter filter,
+        EnumerationOptions options, CancellationToken ct)
+    {
+        var files = new List<SearchResult>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // overlapping search folders
+        int cloudSkipped = 0;
+        using (CloudFiles.ExposePlaceholders())   // so online-only files show as such on this thread
+        {
+            foreach (var folder in folders)
+            {
+                if (!Directory.Exists(folder)) continue;
+                var root = Path.GetFullPath(folder);
+                var entries = new FileSystemEnumerable<SearchResult>(root,
+                    (ref FileSystemEntry e) => new SearchResult
+                    {
+                        FullPath = e.ToFullPath(), Name = e.FileName.ToString(), Folder = e.Directory.ToString(),
+                        Root = root, Size = e.Length, Modified = e.LastWriteTimeUtc.LocalDateTime
+                    }, options)
+                {
+                    ShouldIncludePredicate = (ref FileSystemEntry e) =>
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        if ((Interlocked.Increment(ref _scanned) & 255) == 0) _currentDir = e.Directory.ToString();
+                        if (e.IsDirectory || e.Length == 0) return false;
+                        if (!filter.IsEmpty && !filter.Matches(e.LastWriteTimeUtc, e.Length, false)) return false;
+                        if (!Wildcard.IsMatch(e.FileName, patterns)) return false;
+                        if (CloudFiles.IsOnlineOnly(e.Attributes)) { cloudSkipped++; return false; }
+                        return true;
+                    }
+                };
+                foreach (var r in entries)
+                    if (seen.Add(r.FullPath)) files.Add(r);
+            }
+        }
+
+        var candidates = files.GroupBy(f => f.Size).Where(g => g.Count() > 1).SelectMany(g => g).ToList();
+        int compared = 0;
+        const int PrefixBytes = 1 << 16;
+        var parallel = new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = Math.Min(4, Environment.ProcessorCount) };
+
+        // Hashes the files in parallel; a file that can't be read gets null and drops out
+        Dictionary<SearchResult, string?> HashAll(IEnumerable<SearchResult> list, bool whole)
+        {
+            var hashes = new ConcurrentDictionary<SearchResult, string?>();
+            Parallel.ForEach(list, parallel, f =>
+            {
+                _currentDir = $"comparing {f.FullPath}";
+                hashes[f] = HashFile(f.FullPath, whole ? long.MaxValue : PrefixBytes, ct);
+                if (whole || f.Size <= PrefixBytes) Interlocked.Increment(ref compared);
+            });
+            return new Dictionary<SearchResult, string?>(hashes);
+        }
+
+        var prefix = HashAll(candidates, whole: false);
+        var groups = new List<List<SearchResult>>();
+        var needWhole = new List<SearchResult>();
+        foreach (var g in candidates.GroupBy(f => (f.Size, Hash: prefix[f])).Where(g => g.Key.Hash != null && g.Count() > 1))
+        {
+            if (g.Key.Size <= PrefixBytes) groups.Add(g.ToList());   // the first 64 KB was the whole file
+            else needWhole.AddRange(g);
+        }
+        var whole = HashAll(needWhole, whole: true);
+        foreach (var g in needWhole.GroupBy(f => (f.Size, Hash: whole[f])).Where(g => g.Key.Hash != null && g.Count() > 1))
+            groups.Add(g.ToList());
+
+        int number = 0;
+        long spare = 0;
+        int listed = 0;
+        foreach (var g in groups.OrderByDescending(g => g[0].Size).ThenBy(g => g.Min(f => f.FullPath), StringComparer.OrdinalIgnoreCase))
+        {
+            number++;
+            spare += g[0].Size * (g.Count - 1);
+            foreach (var f in g.OrderBy(f => f.FullPath, StringComparer.OrdinalIgnoreCase))
+            {
+                _pending.Enqueue(new SearchResult
+                {
+                    FullPath = f.FullPath, Name = f.Name, Folder = f.Folder, Root = f.Root, Size = f.Size,
+                    Modified = f.Modified, Group = number, Preview = $"Group {number}: {g.Count} identical files"
+                });
+                listed++;
+            }
+        }
+        _summary = $". {listed:N0} files in {number:N0} {(number == 1 ? "group" : "groups")} of identical files; deleting the extra copies frees {Fmt.Human(spare)}"
+                   + (cloudSkipped > 0 ? $". {cloudSkipped:N0} online-only cloud files left out" : "");
+    }
+
+    /// <summary>SHA-256 of the first <paramref name="limit"/> bytes of a file, or null if it can't be read.</summary>
+    private static string? HashFile(string path, long limit, CancellationToken ct)
+    {
+        try
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
+                1 << 16, FileOptions.SequentialScan);
+            using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            var buffer = new byte[1 << 16];
+            long left = limit;
+            while (left > 0)
+            {
+                ct.ThrowIfCancellationRequested();
+                int n = fs.Read(buffer, 0, (int)Math.Min(buffer.Length, left));
+                if (n == 0) break;
+                sha.AppendData(buffer, 0, n);
+                left -= n;
+            }
+            return Convert.ToHexString(sha.GetHashAndReset());
+        }
+        catch (OperationCanceledException) { throw; }
+        catch { return null; }   // locked or unreadable: leave it out
     }
 
     private static (int Line, string Preview)? SearchInFile(string path, Func<string, int> matcher,
@@ -596,6 +723,19 @@ public partial class SearchWindow : Window
     private async void Delete_Click(object sender, RoutedEventArgs e) => await DeleteSelectedAsync(permanent: false);
     private async void DeletePermanently_Click(object sender, RoutedEventArgs e) => await DeleteSelectedAsync(permanent: true);
     private void SelectAll_Click(object sender, RoutedEventArgs e) { ResultsGrid.SelectAll(); ResultsGrid.Focus(); }
+
+    /// <summary>Selects every result of each duplicate group except the first one shown, so Delete keeps one copy.</summary>
+    private void SelectExtraCopies_Click(object sender, RoutedEventArgs e)
+    {
+        ResultsGrid.SelectedItems.Clear();
+        var kept = new HashSet<int>();
+        foreach (var r in ResultsGrid.Items.OfType<SearchResult>())
+            if (r.Group > 0 && !kept.Add(r.Group)) ResultsGrid.SelectedItems.Add(r);
+        StatusText.Text = ResultsGrid.SelectedItems.Count > 0
+            ? $"{ResultsGrid.SelectedItems.Count:N0} extra copies selected; the first file of each group is kept"
+            : "No duplicate groups: tick Duplicate files only under Advanced search and search again.";
+        ResultsGrid.Focus();
+    }
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {

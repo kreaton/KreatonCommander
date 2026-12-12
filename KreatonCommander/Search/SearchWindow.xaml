@@ -81,6 +81,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <Grid.Resources>
                         <Style TargetType="TextBlock">
@@ -138,6 +139,11 @@
                               Checked="Advanced_Changed" Unchecked="Advanced_Changed"/>
                     <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Hint}" Margin="10,4,0,0"
                                Text="Folders with no files in them, also none further down. Only the outermost is listed."/>
+
+                    <CheckBox x:Name="DuplicateCheck" Grid.Row="4" Content="D_uplicate files only" Margin="0,4,0,0"
+                              Checked="Advanced_Changed" Unchecked="Advanced_Changed"/>
+                    <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Hint}" Margin="10,4,0,0"
+                               Text="Files with the same content, whatever their name and date, listed in groups. Online-only cloud files and empty files are left out."/>
                 </Grid>
             </Expander>
 
@@ -172,6 +178,16 @@
                   GridLinesVisibility="None" AlternatingRowBackground="#FAFAFA"
                   MouseDoubleClick="ResultsGrid_MouseDoubleClick" PreviewKeyDown="ResultsGrid_PreviewKeyDown"
                   SelectionChanged="ResultsGrid_SelectionChanged">
+            <!-- Duplicate search: every other group of identical files gets a tint, so the groups stand apart -->
+            <DataGrid.RowStyle>
+                <Style TargetType="DataGridRow">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding OddGroup}" Value="True">
+                            <Setter Property="Background" Value="#EAF1FB"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </DataGrid.RowStyle>
             <DataGrid.ContextMenu>
                 <ContextMenu>
                     <MenuItem Header="_Go to file" InputGestureText="Enter" Click="GoTo_Click"/>
@@ -181,6 +197,8 @@
                     <MenuItem Header="_Move to..." InputGestureText="F6" Click="Move_Click"/>
                     <Separator/>
                     <MenuItem Header="Select _all" InputGestureText="Ctrl+A" Click="SelectAll_Click"/>
+                    <MenuItem Header="Select e_xtra copies" Click="SelectExtraCopies_Click"
+                              ToolTip="Duplicate search: select every file in each group except the first, so Delete keeps one copy of each"/>
                     <Separator/>
                     <MenuItem Header="_Delete" InputGestureText="Del" Click="Delete_Click"/>
                     <MenuItem Header="Delete _permanently" InputGestureText="Shift+Del" Click="DeletePermanently_Click"/>

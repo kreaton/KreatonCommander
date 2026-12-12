@@ -82,7 +82,7 @@ public static partial class Shortcuts
         [
             S("Ctrl+D", "Most used folders"),
             S("Ctrl+O", "Choose a folder to open in this panel"),
-            S("Alt+F7", "Search names and text in files (Advanced: date, age and size)"),
+            S("Alt+F7", "Search names and text in files (Advanced: date, age, size, empty folders, duplicate files)"),
             S("Ctrl+R", "Refresh"),
             S("Ctrl+H", "Show hidden and system files"),
             S("Ctrl+U", "Swap panels"),
