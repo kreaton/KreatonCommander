@@ -188,7 +188,7 @@ public partial class FilePanel : UserControl
         SameFolderNote.Foreground = PathBox.Foreground;
 
         // Source (the active panel, where F5/F6 copy from) or target, in the bar's own colours
-        RoleBar.Background = PathBox.Background;
+        PathBar.Background = PathBox.Background;  // one colour under the label and the path: no seam between them
         RoleText.Text = _isActive ? "Source" : "Target";
         RolePill.Background = _isActive ? PathBox.Foreground : Brushes.Transparent;
         RolePill.BorderBrush = PathBox.Foreground;

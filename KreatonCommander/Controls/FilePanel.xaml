@@ -52,7 +52,7 @@
         </DockPanel>
 
         <!-- The path bar: "Source" or "Target" at the left, then the path -->
-        <DockPanel DockPanel.Dock="Top">
+        <DockPanel x:Name="PathBar" DockPanel.Dock="Top" UseLayoutRounding="True">
         <Border x:Name="RoleBar" DockPanel.Dock="Left" Padding="6,0,0,0">
             <Border x:Name="RolePill" CornerRadius="3" BorderThickness="1" Padding="6,0,6,1" VerticalAlignment="Center">
                 <TextBlock x:Name="RoleText" FontSize="11" FontWeight="SemiBold"/>
