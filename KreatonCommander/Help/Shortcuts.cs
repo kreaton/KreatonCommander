@@ -62,6 +62,7 @@ public static partial class Shortcuts
             S("F5", "Copy to the other panel"),
             S("F6", "Move to the other panel"),
             S("F2", "Rename"),
+            S("Ctrl+M", "Multi-rename: replace text in the names of the marked files (also in Find results)"),
             S("Ctrl+Alt+C", "Compare the left and right file, by line or by content"),
             S("F7", "New folder"),
             S("Alt+F5", "Pack into a .zip (or one file into a .gz)"),

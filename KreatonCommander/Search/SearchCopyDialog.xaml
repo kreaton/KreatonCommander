@@ -12,6 +12,9 @@
         <CheckBox x:Name="KeepFoldersCheck" Margin="0,12,0,0" IsChecked="True" Checked="Keep_Changed" Unchecked="Keep_Changed"
                   Content="_Keep the folders below the search folder"/>
         <TextBlock x:Name="Example" Margin="22,4,0,0" Foreground="#666" TextWrapping="Wrap"/>
+        <CheckBox x:Name="SkipIdenticalCheck" Margin="0,10,0,0" Content="Skip _identical files"/>
+        <TextBlock Margin="22,4,0,0" Foreground="#666" TextWrapping="Wrap"
+                   Text="A file whose content is already in the target folder, or that has already been copied in this run, is left out, whatever its name. Selected folders are copied file by file. A file skipped in a move stays where it is."/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button Content="OK" MinWidth="90" Padding="8,3" IsDefault="True" Click="Ok_Click"/>
             <Button Content="Cancel" MinWidth="90" Padding="8,3" Margin="6,0,0,0" IsCancel="True"/>
