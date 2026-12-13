@@ -46,6 +46,9 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
     private static bool SameVolume(string a, string b) =>
         string.Equals(Path.GetPathRoot(a), Path.GetPathRoot(b), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Shows a line of status in the progress window (e.g. while comparing before a copy).</summary>
+    public void ReportStatus(string text) => Report(text, true);
+
     private void Report(string item, bool force = false)
     {
         _currentItem = item;

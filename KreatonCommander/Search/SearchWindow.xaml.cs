@@ -4,7 +4,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Enumeration;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -63,7 +62,8 @@ public partial class SearchWindow : Window
     private readonly Action<string> _view;
     private readonly Func<Window, IReadOnlyList<DeleteTarget>, bool, Task<bool>> _delete;
     private readonly Func<string> _defaultTarget;
-    private readonly Func<IReadOnlyList<TransferItem>, string, bool, bool, Task> _copy;
+    private readonly Func<IReadOnlyList<TransferItem>, string, TransferOptions, Task<int>> _copy;
+    private readonly Func<Window, IReadOnlyList<(string Path, bool IsDirectory)>, Task<IReadOnlyList<(string OldPath, string NewPath)>?>> _rename;
     private readonly AppSettings _settings;
     private readonly ObservableCollection<SearchResult> _results = [];
     private readonly ConcurrentQueue<SearchResult> _pending = new();
@@ -76,7 +76,8 @@ public partial class SearchWindow : Window
 
     public SearchWindow(string folder, Action<string> goTo, Action<string> view,
         Func<Window, IReadOnlyList<DeleteTarget>, bool, Task<bool>> delete,
-        Func<string> defaultTarget, Func<IReadOnlyList<TransferItem>, string, bool, bool, Task> copy,
+        Func<string> defaultTarget, Func<IReadOnlyList<TransferItem>, string, TransferOptions, Task<int>> copy,
+        Func<Window, IReadOnlyList<(string Path, bool IsDirectory)>, Task<IReadOnlyList<(string OldPath, string NewPath)>?>> rename,
         AppSettings settings)
     {
         InitializeComponent();
@@ -85,6 +86,7 @@ public partial class SearchWindow : Window
         _delete = delete;
         _defaultTarget = defaultTarget;
         _copy = copy;
+        _rename = rename;
         _settings = settings;
         PatternBox.ItemsSource = _settings.SearchHistory.ToList();
         if (_settings.SearchHistory.Count > 0) PatternBox.Text = _settings.SearchHistory[0];
@@ -281,7 +283,7 @@ public partial class SearchWindow : Window
             StartButton.IsEnabled = true;
             CancelButton.IsEnabled = false;
         }
-        Flush();
+        Flush(all: true);
         StatusText.Text = $"{outcome}: {_results.Count:N0} found, {_scanned:N0} entries scanned in {_clock.Elapsed.TotalSeconds:0.0} s{_summary}";
         if (_results.Count > 0 && ResultsGrid.SelectedIndex < 0) ResultsGrid.SelectedIndex = 0;
     }
@@ -477,7 +479,7 @@ public partial class SearchWindow : Window
             Parallel.ForEach(list, parallel, f =>
             {
                 _currentDir = $"comparing {f.FullPath}";
-                hashes[f] = HashFile(f.FullPath, whole ? long.MaxValue : PrefixBytes, ct);
+                hashes[f] = FileHash.Sha256(f.FullPath, ct, whole ? long.MaxValue : PrefixBytes);
                 if (whole || f.Size <= PrefixBytes) Interlocked.Increment(ref compared);
             });
             return new Dictionary<SearchResult, string?>(hashes);
@@ -514,30 +516,6 @@ public partial class SearchWindow : Window
         }
         _summary = $". {listed:N0} files in {number:N0} {(number == 1 ? "group" : "groups")} of identical files; deleting the extra copies frees {Fmt.Human(spare)}"
                    + (cloudSkipped > 0 ? $". {cloudSkipped:N0} online-only cloud files left out" : "");
-    }
-
-    /// <summary>SHA-256 of the first <paramref name="limit"/> bytes of a file, or null if it can't be read.</summary>
-    private static string? HashFile(string path, long limit, CancellationToken ct)
-    {
-        try
-        {
-            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
-                1 << 16, FileOptions.SequentialScan);
-            using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            var buffer = new byte[1 << 16];
-            long left = limit;
-            while (left > 0)
-            {
-                ct.ThrowIfCancellationRequested();
-                int n = fs.Read(buffer, 0, (int)Math.Min(buffer.Length, left));
-                if (n == 0) break;
-                sha.AppendData(buffer, 0, n);
-                left -= n;
-            }
-            return Convert.ToHexString(sha.GetHashAndReset());
-        }
-        catch (OperationCanceledException) { throw; }
-        catch { return null; }   // locked or unreadable: leave it out
     }
 
     private static (int Line, string Preview)? SearchInFile(string path, Func<string, int> matcher,
@@ -580,10 +558,22 @@ public partial class SearchWindow : Window
         return start > 0 ? "…" + s : s;
     }
 
-    private void Flush()
+    /// <summary>
+    /// Moves found results into the list: at most 5000 per timer tick while searching, so the window stays
+    /// responsive, and everything that is left when the search ends.
+    /// </summary>
+    private void Flush(bool all = false)
     {
+        if (all && _pending.Count > 5000)
+        {
+            // Many at once: fill the list while the grid isn't watching, instead of redrawing per result
+            ResultsGrid.ItemsSource = null;
+            while (_pending.TryDequeue(out var r)) _results.Add(r);
+            ResultsGrid.ItemsSource = _results;
+            return;
+        }
         int n = 0;
-        while (n < 5000 && _pending.TryDequeue(out var r)) { _results.Add(r); n++; }
+        while ((all || n < 5000) && _pending.TryDequeue(out var r)) { _results.Add(r); n++; }
         if (_cts != null)
             StatusText.Text = $"Searching... {_results.Count:N0} found, {Interlocked.Read(ref _scanned):N0} scanned   {_currentDir}";
     }
@@ -702,8 +692,10 @@ public partial class SearchWindow : Window
         catch (Exception ex) { StatusText.Text = ex.Message; return; }
 
         IsEnabled = false;
-        try { await _copy(items, target, answer.KeepFolders, move); }
+        int skipped;
+        try { skipped = await _copy(items, target, new TransferOptions(answer.KeepFolders, move, answer.SkipIdentical)); }
         finally { IsEnabled = true; }
+        string skipNote = skipped == 0 ? "" : skipped == 1 ? "; 1 identical file skipped" : $"; {skipped:N0} identical files skipped";
         Activate();
 
         if (move)
@@ -711,12 +703,45 @@ public partial class SearchWindow : Window
             int before = _results.Count;
             foreach (var r in _results.Where(r => !File.Exists(r.FullPath) && !Directory.Exists(r.FullPath)).ToList())
                 _results.Remove(r);
-            StatusText.Text = $"{before - _results.Count:N0} moved to {target}, {_results.Count:N0} left";
+            StatusText.Text = $"{before - _results.Count:N0} moved to {target}, {_results.Count:N0} left{skipNote}";
         }
-        else StatusText.Text = $"Copied to {target}";
+        else StatusText.Text = $"Copied to {target}{skipNote}";
         ResultsGrid.Focus();
     }
 
+    /// <summary>Ctrl+M: renames the selected results by replacing text in their names; the list follows the new names.</summary>
+    private async Task RenameSelectedAsync()
+    {
+        if (_cts != null) { StatusText.Text = "Wait for the search to finish, or cancel it, before renaming."; return; }
+        var selected = ResultsGrid.SelectedItems.Cast<SearchResult>().ToList();
+        if (selected.Count == 0) return;
+        var done = await _rename(this, selected.Select(r => (r.FullPath, r.IsDirectory)).ToList());
+        Activate();
+        if (done is not { Count: > 0 }) { ResultsGrid.Focus(); return; }
+
+        var map = done.ToDictionary(d => d.OldPath, d => d.NewPath, StringComparer.OrdinalIgnoreCase);
+        ResultsGrid.SelectedItems.Clear();
+        for (int i = 0; i < _results.Count; i++)
+        {
+            var r = _results[i];
+            // The result itself, or something inside a renamed folder
+            string? moved = map.TryGetValue(r.FullPath, out var n) ? n
+                : map.Where(m => r.FullPath.StartsWith(m.Key + "\\", StringComparison.OrdinalIgnoreCase))
+                     .Select(m => m.Value + r.FullPath[m.Key.Length..]).FirstOrDefault();
+            if (moved == null) continue;
+            var updated = new SearchResult
+            {
+                FullPath = moved, Name = Path.GetFileName(moved), Folder = Path.GetDirectoryName(moved) ?? "", Root = r.Root,
+                IsDirectory = r.IsDirectory, Size = r.Size, Modified = r.Modified, Line = r.Line, Preview = r.Preview, Group = r.Group
+            };
+            _results[i] = updated;
+            if (map.ContainsKey(r.FullPath)) ResultsGrid.SelectedItems.Add(updated);
+        }
+        StatusText.Text = done.Count == 1 ? "1 renamed" : $"{done.Count:N0} renamed";
+        ResultsGrid.Focus();
+    }
+
+    private async void Rename_Click(object sender, RoutedEventArgs e) => await RenameSelectedAsync();
     private async void Copy_Click(object sender, RoutedEventArgs e) => await CopySelectedAsync(move: false);
     private async void Move_Click(object sender, RoutedEventArgs e) => await CopySelectedAsync(move: true);
 
@@ -740,6 +765,11 @@ public partial class SearchWindow : Window
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.F3) { ViewSelected(); e.Handled = true; }
+        else if (e.Key == Key.M && Keyboard.Modifiers == ModifierKeys.Control && Keyboard.FocusedElement is not TextBox)
+        {
+            e.Handled = true;
+            _ = RenameSelectedAsync();
+        }
         else if (e.Key is Key.F5 or Key.F6 && Keyboard.Modifiers == ModifierKeys.None)
         {
             e.Handled = true;
@@ -763,7 +793,7 @@ public partial class SearchWindow : Window
     private async void Start_Click(object sender, RoutedEventArgs e) => await StartSearchAsync();
     private void Cancel_Click(object sender, RoutedEventArgs e) => _cts?.Cancel();
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
-    private void GoTo_Click(object sender, RoutedEventArgs e) => GoToSelected();
+    private void GoTo_Click(object sender, RoutedEventArgs e) => GoToSelectedAndClose();
     private void View_Click(object sender, RoutedEventArgs e) => ViewSelected();
     private void Window_Closing(object? sender, CancelEventArgs e) => _cts?.Cancel();
 }

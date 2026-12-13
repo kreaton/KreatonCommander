@@ -7,6 +7,7 @@ namespace KreatonCommander.Search;
 public partial class SearchCopyDialog : Window
 {
     private static bool _keepFolders = true;   // remembered while the program runs
+    private static bool _skipIdentical;
     private readonly TransferItem _sample;
 
     private SearchCopyDialog(TransferItem sample)
@@ -17,19 +18,22 @@ public partial class SearchCopyDialog : Window
 
     public string Target => TargetBox.Text.Trim().Trim('"');
     public bool KeepFolders => KeepFoldersCheck.IsChecked == true;
+    public bool SkipIdentical => SkipIdenticalCheck.IsChecked == true;
 
     /// <summary>Null when cancelled.</summary>
-    public static (string Target, bool KeepFolders)? Ask(Window owner, bool move, string what, string target, TransferItem sample)
+    public static (string Target, bool KeepFolders, bool SkipIdentical)? Ask(Window owner, bool move, string what, string target, TransferItem sample)
     {
         var dlg = new SearchCopyDialog(sample) { Owner = owner, Title = move ? "Move" : "Copy" };
         dlg.Prompt.Text = $"{(move ? "Move" : "Copy")} {what} to:";
         dlg.TargetBox.Text = target;
         dlg.KeepFoldersCheck.IsChecked = _keepFolders;
+        dlg.SkipIdenticalCheck.IsChecked = _skipIdentical;
         dlg.ShowExample();
         dlg.Loaded += (_, _) => { dlg.TargetBox.Focus(); dlg.TargetBox.SelectAll(); };
         if (dlg.ShowDialog() != true) return null;
         _keepFolders = dlg.KeepFolders;
-        return (dlg.Target, dlg.KeepFolders);
+        _skipIdentical = dlg.SkipIdentical;
+        return (dlg.Target, dlg.KeepFolders, dlg.SkipIdentical);
     }
 
     private void ShowExample()
@@ -38,7 +42,7 @@ public partial class SearchCopyDialog : Window
         var rel = System.IO.Path.GetRelativePath(_sample.Root, _sample.Path);
         Example.Text = KeepFolders
             ? $"For example {rel} goes to …\\{rel}. Results with the same name can't collide."
-            : $"For example {rel} goes to …\\{name}. Results with the same name are numbered: \"name (2)\", \"name (3)\"…";
+            : $"For example {rel} goes to …\\{name}. Results with the same name are numbered: \"name (2)\", \"name (3)\"…  A selected folder's files go in one by one.";
     }
 
     private void Keep_Changed(object sender, RoutedEventArgs e)

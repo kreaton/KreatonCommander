@@ -181,6 +181,7 @@ public partial class MainWindow : Window
             (Key.F5, none) => "Copy",
             (Key.F6, none) => "Move",
             (Key.F2, none) when !inText => "Rename",
+            (Key.M, ModifierKeys.Control) when !inText => "MultiRename",
             (Key.F7, none) => "NewFolder",
             (Key.F7, ModifierKeys.Alt) => "Search",
             (Key.F5, ModifierKeys.Alt) => "Pack",
@@ -238,6 +239,7 @@ public partial class MainWindow : Window
             case "Pack": await PackAsync(); break;
             case "Move": await CopyMoveAsync(move: true); break;
             case "Rename": await RenameAsync(); break;
+            case "MultiRename": await MultiRenameAsync(); break;
             case "NewFolder": await NewFolderAsync(); break;
             case "Delete": await DeleteAsync(permanent: false); break;
             case "DeletePermanent": await DeleteAsync(permanent: true); break;
@@ -353,7 +355,7 @@ public partial class MainWindow : Window
             return;
         }
         _search = new SearchWindow(_active.RealFolder, GoToFile, path => new ViewerWindow(path).Show(),
-            DeleteFromSearchAsync, DefaultTarget, CopyFromSearchAsync, _settings) { Owner = this };
+            DeleteFromSearchAsync, DefaultTarget, CopyFromSearchAsync, MultiRenameFromSearchAsync, _settings) { Owner = this };
         _search.Show();
     }
 
@@ -493,16 +495,19 @@ public partial class MainWindow : Window
     private string DefaultTarget() => AsFolderTarget(Other.InArchive ? Other.RealFolder : Other.CurrentPath);
 
     /// <summary>For the search window: copy or move the planned pairs with progress, then refresh the panels.</summary>
-    private async Task CopyFromSearchAsync(IReadOnlyList<TransferItem> items, string target, bool keepFolders, bool move)
+    /// Returns how many identical files were skipped.
+    private async Task<int> CopyFromSearchAsync(IReadOnlyList<TransferItem> items, string target, TransferOptions options)
     {
-        await RunWithProgressAsync(move ? "Moving" : "Copying", (op, ct) =>
+        int skipped = 0;
+        await RunWithProgressAsync(options.Move ? "Moving" : "Copying", (op, ct) =>
         {
             var errors = new List<string>();
-            var plan = SearchTransfer.Plan(items, target, keepFolders, move, errors);
+            var plan = SearchTransfer.Plan(items, target, options, errors, op.ReportStatus, ct, out skipped);
             op.Errors.AddRange(errors);
-            op.CopyOrMovePairs(plan, move, ct);
+            op.CopyOrMovePairs(plan, options.Move, ct);
         });
         await RefreshBothAsync();
+        return skipped;
     }
 
     /// <summary>For the search window: delete, then refresh the panels, which may show what went.</summary>
@@ -583,6 +588,30 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) { Warn(ex.Message); return; }
         await _active.NavigateAsync(_active.CurrentPath, Path.GetFileName(dst), focus: true);
+    }
+
+    /// <summary>Ctrl+M: replace text in the names of the marked files and folders (or the one under the cursor).</summary>
+    private async Task MultiRenameAsync()
+    {
+        if (WarnIfArchive(_active)) return;
+        var items = _active.GetSelectedOrCurrent();
+        if (items.Count == 0) return;
+        var done = MultiRenameWindow.Ask(this, items.Select(i => (i.FullPath, i.IsDirectory)));
+        if (done is not { Count: > 0 }) return;
+        // Keep the cursor on the same file under its new name
+        var current = _active.CurrentItem?.FullPath;
+        var renamed = done.FirstOrDefault(d => string.Equals(d.OldPath, current, StringComparison.OrdinalIgnoreCase)).NewPath ?? current;
+        await _active.NavigateAsync(_active.CurrentPath, renamed == null ? null : Path.GetFileName(renamed), focus: true);
+        await Other.RefreshAsync(focus: false);
+    }
+
+    /// <summary>For the search window: rename its selected results, then refresh the panels.</summary>
+    private async Task<IReadOnlyList<(string OldPath, string NewPath)>?> MultiRenameFromSearchAsync(Window owner,
+        IReadOnlyList<(string Path, bool IsDirectory)> items)
+    {
+        var done = MultiRenameWindow.Ask(owner, items);
+        if (done is { Count: > 0 }) await RefreshBothAsync();
+        return done;
     }
 
     private static bool AskPermanentCloudDelete(Window owner, IReadOnlyList<string> paths)
