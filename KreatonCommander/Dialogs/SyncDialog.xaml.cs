@@ -5,14 +5,22 @@ using KreatonCommander.Services;
 
 namespace KreatonCommander.Dialogs;
 
-/// <summary>Shows what a sync will do (counts and the full list) and asks to go ahead.</summary>
+/// <summary>
+/// Shows what a sync will do (counts and the full list) and asks to go ahead. With compareOnly it shows the
+/// same comparison as differences between the folders, changes nothing, and offers Synchronize as a next step.
+/// </summary>
 public partial class SyncDialog : Window
 {
     public bool ToRecycleBin => RecycleBox.IsChecked == true;
 
-    public SyncDialog(FolderSync sync)
+    public SyncDialog(FolderSync sync, bool compareOnly = false)
     {
         InitializeComponent();
+        if (compareOnly)
+        {
+            ShowDifferences(sync);
+            return;
+        }
         SourceText.Text = sync.Source;
         TargetText.Text = sync.Target;
         ScopeText.Text = sync.IncludeSubfolders
@@ -53,6 +61,48 @@ public partial class SyncDialog : Window
             SyncKind.Delete => 0, SyncKind.NewFolder or SyncKind.Copy => 1, SyncKind.Update => 2, _ => 3,
         }).ThenBy(x => x.Relative, StringComparer.OrdinalIgnoreCase).ToList();
         Loaded += (_, _) => SyncButton.Focus();
+    }
+
+    /// <summary>Compare folders: what is only on one side, and what is newer on one side. Nothing will change.</summary>
+    private void ShowDifferences(FolderSync sync)
+    {
+        Title = HeaderText.Text = "Compare folders";
+        FromLabel.Text = "Source";
+        ToLabel.Text = "Target";
+        SourceText.Text = sync.Source;
+        TargetText.Text = sync.Target;
+        ScopeText.Text = sync.IncludeSubfolders ? "This folder and all its subfolders" : "Only the files in this folder";
+
+        var a = sync.Actions;
+        var onlySource = a.Where(x => x.Kind == SyncKind.Copy).ToList();
+        var newFolders = a.Count(x => x.Kind == SyncKind.NewFolder);
+        var newerSource = a.Where(x => x.Kind == SyncKind.Update).ToList();
+        var newerTarget = a.Where(x => x.Kind == SyncKind.NewerInTarget).ToList();
+        var onlyTarget = a.Where(x => x.Kind == SyncKind.Delete).ToList();
+        var links = a.Count(x => x.Kind == SyncKind.Skipped);
+
+        Line("Only in the source", $"{onlySource.Count} file(s)" + (newFolders > 0 ? $", {newFolders} folder(s)" : ""),
+            onlySource.Count > 0 ? Fmt.Human(onlySource.Sum(x => x.Bytes)) : "", "#2F7D32");
+        Line("Newer in the source", $"{newerSource.Count}", newerSource.Count > 0 ? Fmt.Human(newerSource.Sum(x => x.Bytes)) : "", "#2B3A9E");
+        Line("Newer in the target", $"{newerTarget.Count}", newerTarget.Count > 0 ? Fmt.Human(newerTarget.Sum(x => x.Bytes)) : "", "#9A6700");
+        Line("Only in the target", $"{onlyTarget.Sum(x => x.Files)} file(s)" + (onlyTarget.Any(x => x.IsDirectory) ? $", {onlyTarget.Count(x => x.IsDirectory)} folder(s)" : ""),
+            onlyTarget.Count > 0 ? Fmt.Human(onlyTarget.Sum(x => x.Bytes)) : "", "#C92A2A");
+        if (links > 0) Line("Folder links – not compared", $"{links}", "", "#5B6475");
+
+        RecycleBox.Visibility = Visibility.Collapsed;
+        ListTitle.Text = "All differences";
+        KindColumn.Header = "Difference";
+        KindColumn.DisplayMemberBinding = new System.Windows.Data.Binding(nameof(SyncAction.CompareText));
+        ActionList.ItemsSource = a.OrderBy(x => x.Relative, StringComparer.OrdinalIgnoreCase).ToList();
+
+        // Looking is the point here: Close is the default, Synchronize only on purpose
+        CancelButton.Content = "Close";
+        CancelButton.IsDefault = true;
+        SyncButton.IsDefault = false;
+        SyncButton.Content = "_Synchronize...";
+        SyncButton.ToolTip = "Make the target a copy of the source. You see the changes and confirm them first.";
+        SyncButton.IsEnabled = sync.HasChanges;
+        Loaded += (_, _) => CancelButton.Focus();
     }
 
     private void Line(string label, string count, string detail, string color)

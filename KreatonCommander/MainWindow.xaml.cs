@@ -181,6 +181,7 @@ public partial class MainWindow : Window
             (Key.F5, none) => "Copy",
             (Key.F6, none) => "Move",
             (Key.F2, none) when !inText => "Rename",
+            (Key.F6, ModifierKeys.Alt) when !inText => "Rename",
             (Key.M, ModifierKeys.Control) when !inText => "MultiRename",
             (Key.F7, none) => "NewFolder",
             (Key.F7, ModifierKeys.Alt) => "Search",
@@ -210,6 +211,8 @@ public partial class MainWindow : Window
             (Key.H, ModifierKeys.Control) => "ToggleHidden",
             (Key.U, ModifierKeys.Control) => "Swap",
             (Key.P, ModifierKeys.Control) => "SameFolder",
+            (Key.P, ctrlShift) => "SourceToTarget",
+            (Key.F, ctrlShift) => "CompareFolders",
             (Key.C, ModifierKeys.Control) when !inText => "ClipCopy",
             (Key.X, ModifierKeys.Control) when !inText => "ClipCut",
             (Key.V, ModifierKeys.Control) when !inText => "ClipPaste",
@@ -253,7 +256,8 @@ public partial class MainWindow : Window
             case "Hotlist": ShowHotlist(); break;
             case "BrowseFolder": await _active.BrowseFolderAsync(); break;
             case "Filter": _active.ShowFilter(); break;
-            case "Sync": await SyncPanelsAsync(); break;
+            case "Sync": await SyncPanelsAsync(compareOnly: false); break;
+            case "CompareFolders": await SyncPanelsAsync(compareOnly: true); break;
             case "CompareFiles": CompareFiles(); break;
             case "DriveActive": _active.OpenDriveList(); break;
             case "DriveLeft": LeftPanel.OpenDriveList(); break;
@@ -262,6 +266,7 @@ public partial class MainWindow : Window
             case "ToggleHidden": await SetShowHiddenAsync(!_settings.ShowHidden); break;
             case "Swap": await SwapAsync(); break;
             case "SameFolder": await Other.NavigateAsync(_active.CurrentPath, _active.CurrentItem?.Name, focus: false); break;
+            case "SourceToTarget": await _active.NavigateAsync(Other.CurrentPath, Other.CurrentItem?.Name, focus: true); break;
             case "ClipCopy": ClipboardSet(cut: false); break;
             case "ClipCut": ClipboardSet(cut: true); break;
             case "ClipPaste": await PasteAsync(); break;
@@ -667,14 +672,17 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Makes the other panel's folder a copy of the active one: compares first (subfolders too), shows what
-    /// will change, and only then copies, updates and deletes.
+    /// Synchronize (Ctrl+Shift+S) makes the target panel's folder a copy of the source: compares first
+    /// (subfolders too, if wanted), shows what will change, and only then copies, updates and deletes.
+    /// Compare folders (Ctrl+Shift+F) does the same comparison and only lists the differences; from there
+    /// Synchronize is one click away.
     /// </summary>
-    private async Task SyncPanelsAsync()
+    private async Task SyncPanelsAsync(bool compareOnly)
     {
+        string title = compareOnly ? "Compare folders" : "Synchronize";
         if (_active.InArchive || Other.InArchive)
         {
-            Warn("Synchronizing works on folders only, not inside zip files.");
+            Warn($"{(compareOnly ? "Comparing folders" : "Synchronizing")} works on folders only, not inside zip files.");
             return;
         }
         var check = new FolderSync(_active.CurrentPath, Other.CurrentPath);
@@ -685,7 +693,7 @@ public partial class MainWindow : Window
         }
 
         // 0. Subfolders too, or only this folder's files?
-        if (SyncScopeDialog.Ask(this, check.Source, check.Target, _settings.SyncSubfolders) is not { } subfolders) return;
+        if (SyncScopeDialog.Ask(this, check.Source, check.Target, _settings.SyncSubfolders, compareOnly) is not { } subfolders) return;
         _settings.SyncSubfolders = subfolders;
         var sync = new FolderSync(check.Source, check.Target, subfolders);
 
@@ -708,13 +716,27 @@ public partial class MainWindow : Window
             Activate();
         }
 
+        if (compareOnly)
+        {
+            if (!sync.Actions.Any(a => a.Kind != SyncKind.Skipped))
+            {
+                MessageBox.Show(this, subfolders
+                        ? "The folders are the same: no file or folder is missing on either side, and no file is newer on one side."
+                        : "The files in the folders are the same: none is missing on either side or newer on one side.",
+                    title, MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            // The differences; "Synchronize..." goes on to the normal sync question
+            if (new SyncDialog(sync, compareOnly: true) { Owner = this }.ShowDialog() != true) return;
+        }
+
         if (!sync.HasChanges)
         {
             var leftAlone = sync.Actions.Count(a => a.Kind == SyncKind.NewerInTarget);
             MessageBox.Show(this,
                 (subfolders ? "The folders are already in sync." : "The files in the folders are already in sync.") +
                 (leftAlone > 0 ? $"\n\n{leftAlone} file(s) are newer in the target and were left alone." : ""),
-                "Synchronize panels", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Synchronize", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -777,7 +799,7 @@ public partial class MainWindow : Window
         if (picked.Count == 1 && !picked[0].IsDirectory) return picked[0];
         Warn(picked.Count > 1
             ? $"Mark only one file in the {side} panel (or none, to use the file under the cursor)."
-            : $"Put the cursor on a file in the {side} panel. Folders can't be compared this way – try Synchronize panels.");
+            : $"Put the cursor on a file in the {side} panel. Folders can't be compared this way – use Compare folders (Ctrl+Shift+F).");
         return null;
     }
 
