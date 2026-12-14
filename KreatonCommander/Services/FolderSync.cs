@@ -16,6 +16,17 @@ public sealed record SyncAction(SyncKind Kind, string Relative, bool IsDirectory
         _ => "Skipped (link)",
     };
 
+    /// <summary>What the step says about the two folders, for Compare folders (which changes nothing).</summary>
+    public string CompareText => Kind switch
+    {
+        SyncKind.NewFolder => "Folder only in source",
+        SyncKind.Copy => "Only in source",
+        SyncKind.Update => "Newer in source",
+        SyncKind.Delete => IsDirectory ? "Folder only in target" : "Only in target",
+        SyncKind.NewerInTarget => "Newer in target",
+        _ => "Folder link (not compared)",
+    };
+
     public string SizeText => IsDirectory
         ? Kind == SyncKind.Delete ? $"{Files} file(s), {Fmt.Human(Bytes)}" : ""
         : Fmt.Human(Bytes);

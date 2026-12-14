@@ -65,8 +65,15 @@ public static class MultiRename
     {
         var rename = Renamer(rule);
         foreach (var r in rows)
-        {
             r.NewName = rename(r.OldName, r.IsDirectory);
+        Check(rows);
+    }
+
+    /// <summary>Checks the new names the rows already have: valid, not the same twice, not taken in the folder.</summary>
+    public static void Check(IReadOnlyList<RenameRow> rows)
+    {
+        foreach (var r in rows)
+        {
             r.Message = "";
             if (r.NewName == r.OldName) { r.Status = RenameStatus.Unchanged; continue; }
             r.Status = RenameStatus.Ok;
@@ -113,37 +120,62 @@ public static class MultiRename
 
     /// <summary>
     /// Renames the rows that change (only when none has a problem). A row whose name another row is to get,
-    /// or whose name only changes case, first gets a temporary name, so swaps and chains work.
-    /// Returns the problems; renames that fail are undone where possible. Each row's Path is updated.
+    /// or whose name only changes case, first gets a temporary name, so swaps and chains work. The deepest
+    /// paths go first, so a file and the folder it is in can both be renamed. Returns the problems; a rename
+    /// that fails is put back where possible. Each row's Path is updated to where it is now.
     /// </summary>
     public static List<string> Apply(IReadOnlyList<RenameRow> rows)
     {
         var errors = new List<string>();
         if (rows.Any(r => r.IsProblem)) { errors.Add("Some new names have problems; nothing was renamed."); return errors; }
-        var changing = rows.Where(r => r.Changes).ToList();
+        var renamedFolders = new List<(string Old, string New)>();
 
-        var targets = new HashSet<string>(changing.Select(r => System.IO.Path.Combine(r.Folder, r.NewName)), StringComparer.OrdinalIgnoreCase);
-        var moves = changing.Select(r => (Row: r, Current: r.Path, Final: System.IO.Path.Combine(r.Folder, r.NewName))).ToList();
-
-        // Step 1: names that are in the way of another rename (or of their own case change) step aside
-        for (int i = 0; i < moves.Count; i++)
+        foreach (var level in rows.Where(r => r.Changes).GroupBy(r => Depth(r.Path)).OrderByDescending(g => g.Key))
         {
-            var m = moves[i];
-            if (!targets.Contains(m.Current)) continue;
-            var temp = TempName(m.Current);
-            if (Move(m.Current, temp, m.Row.IsDirectory, errors)) moves[i] = m with { Current = temp };
-            else moves[i] = m with { Final = "" };   // couldn't step aside: leave it
+            var changing = level.ToList();
+            var targets = new HashSet<string>(changing.Select(r => System.IO.Path.Combine(r.Folder, r.NewName)), StringComparer.OrdinalIgnoreCase);
+            var moves = changing.Select(r => (Row: r, Current: r.Path, Final: System.IO.Path.Combine(r.Folder, r.NewName))).ToList();
+
+            // Step 1: names that are in the way of another rename (or of their own case change) step aside
+            for (int i = 0; i < moves.Count; i++)
+            {
+                var m = moves[i];
+                if (!targets.Contains(m.Current)) continue;
+                var temp = TempName(m.Current);
+                if (Move(m.Current, temp, m.Row.IsDirectory, errors)) moves[i] = m with { Current = temp };
+                else moves[i] = m with { Final = "" };   // couldn't step aside: leave it
+            }
+
+            // Step 2: everything to its new name
+            foreach (var (row, current, final) in moves)
+            {
+                if (final.Length == 0) continue;
+                if (Move(current, final, row.IsDirectory, errors))
+                {
+                    if (row.IsDirectory) renamedFolders.Add((row.Path, final));
+                    row.Path = final;
+                    continue;
+                }
+                if (current != row.Path) Move(current, row.Path, row.IsDirectory, errors);   // back from the temporary name
+            }
         }
 
-        // Step 2: everything to its new name
-        foreach (var (row, current, final) in moves)
-        {
-            if (final.Length == 0) continue;
-            if (Move(current, final, row.IsDirectory, errors)) { row.Path = final; continue; }
-            if (current != row.Path) Move(current, row.Path, row.IsDirectory, errors);   // back from the temporary name
-        }
+        // What was inside a renamed folder is now below its new name
+        foreach (var (oldDir, newDir) in renamedFolders.OrderByDescending(f => Depth(f.Old)))
+            foreach (var r in rows.Where(r => r.Path.StartsWith(oldDir + "\\", StringComparison.OrdinalIgnoreCase)))
+                r.Path = newDir + r.Path[oldDir.Length..];
         return errors;
     }
+
+    /// <summary>
+    /// The rows that put a finished rename back: each file or folder at its new path gets its old name again.
+    /// Run <see cref="Check"/> and <see cref="Apply"/> on them.
+    /// </summary>
+    public static List<RenameRow> UndoRows(IEnumerable<(string OldPath, string NewPath, bool IsDirectory)> done) =>
+        done.Select(d => new RenameRow { Path = d.NewPath, IsDirectory = d.IsDirectory, NewName = System.IO.Path.GetFileName(d.OldPath) })
+            .ToList();
+
+    private static int Depth(string path) => path.Count(c => c == '\\');
 
     private static string TempName(string path)
     {

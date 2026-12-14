@@ -91,6 +91,10 @@ public partial class SearchWindow : Window
         PatternBox.ItemsSource = _settings.SearchHistory.ToList();
         if (_settings.SearchHistory.Count > 0) PatternBox.Text = _settings.SearchHistory[0];
         FolderBox.Text = folder;
+        // Suggested dates: the last year. Only used when Date between is ticked (or the dates are changed).
+        FromDate.SelectedDate = DateTime.Today.AddYears(-1);
+        ToDate.SelectedDate = DateTime.Today;
+        _prefilled = true;
         ResultsGrid.ItemsSource = _results;
         _flushTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         _flushTimer.Tick += (_, _) => Flush();
@@ -110,8 +114,13 @@ public partial class SearchWindow : Window
     // ------------------------------------------------------------------ advanced
 
     // Filling in a criterion ticks it; clearing it unticks it
-    private void Date_Changed(object? sender, SelectionChangedEventArgs e) =>
+    private void Date_Changed(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!_prefilled) return;   // the suggested dates don't switch the criterion on
         DateCheck.IsChecked = FromDate.SelectedDate != null || ToDate.SelectedDate != null;
+    }
+
+    private bool _prefilled;
 
     private void Age_Changed(object sender, TextChangedEventArgs e) =>
         AgeCheck.IsChecked = AgeBox.Text.Trim().Length > 0;
@@ -774,6 +783,14 @@ public partial class SearchWindow : Window
         {
             e.Handled = true;
             _ = CopySelectedAsync(move: e.Key == Key.F6);
+        }
+        else if (e.Key == Key.System && e.SystemKey == Key.A && Keyboard.Modifiers == ModifierKeys.Alt)
+        {
+            // Alt+A: open Advanced search at the first criterion, or close it again
+            e.Handled = true;
+            AdvancedExpander.IsExpanded = !AdvancedExpander.IsExpanded;
+            if (AdvancedExpander.IsExpanded) Dispatcher.BeginInvoke(() => { AgeBox.Focus(); AgeBox.SelectAll(); }, DispatcherPriority.Input);
+            else PatternBox.Focus();
         }
         else if (e.Key == Key.Escape)
         {

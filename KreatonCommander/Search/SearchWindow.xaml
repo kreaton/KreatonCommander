@@ -63,13 +63,14 @@
                 </ComboBox>
             </WrapPanel>
 
-            <!-- Advanced: date interval, age and size. Collapsed by default; the header says what's on. -->
+            <!-- Advanced: age, date interval and size (Alt+A). Collapsed by default; the header says what's on. -->
             <Expander x:Name="AdvancedExpander" Grid.Row="5" Grid.ColumnSpan="2" Margin="0,4,0,0"
                       Expanded="Advanced_Changed" Collapsed="Advanced_Changed">
                 <Expander.Header>
-                    <TextBlock>
-                        <Run Text="Advanced search"/><Run x:Name="AdvancedSummary" Foreground="#C0392B" FontWeight="SemiBold"/>
-                    </TextBlock>
+                    <StackPanel Orientation="Horizontal" ToolTip="Alt+A opens and closes this section">
+                        <AccessText Text="_Advanced search"/>
+                        <TextBlock x:Name="AdvancedSummary" Foreground="#C0392B" FontWeight="SemiBold"/>
+                    </StackPanel>
                 </Expander.Header>
                 <Grid Margin="20,6,0,2">
                     <Grid.ColumnDefinitions>
@@ -95,16 +96,8 @@
                         </Style>
                     </Grid.Resources>
 
-                    <CheckBox x:Name="DateCheck" Content="_Date between:" Checked="Advanced_Changed" Unchecked="Advanced_Changed"/>
+                    <CheckBox x:Name="AgeCheck" Content="Ag_e:" Checked="Advanced_Changed" Unchecked="Advanced_Changed"/>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,2">
-                        <DatePicker x:Name="FromDate" Width="130" SelectedDateChanged="Date_Changed"/>
-                        <TextBlock Text="and"/>
-                        <DatePicker x:Name="ToDate" Width="130" SelectedDateChanged="Date_Changed"/>
-                        <TextBlock Style="{StaticResource Hint}" Text="Modified on these days. Leave one empty for no limit."/>
-                    </StackPanel>
-
-                    <CheckBox x:Name="AgeCheck" Grid.Row="1" Content="Ag_e:" Checked="Advanced_Changed" Unchecked="Advanced_Changed"/>
-                    <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
                         <ComboBox x:Name="AgeDirection" Width="110" SelectedIndex="0">
                             <ComboBoxItem Content="Older than"/>
                             <ComboBoxItem Content="Newer than"/>
@@ -119,6 +112,14 @@
                             <ComboBoxItem Content="years"/>
                         </ComboBox>
                         <TextBlock Style="{StaticResource Hint}" Text="Counted back from now, by the time last modified."/>
+                    </StackPanel>
+
+                    <CheckBox x:Name="DateCheck" Grid.Row="1" Content="_Date between:" Checked="Advanced_Changed" Unchecked="Advanced_Changed"/>
+                    <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
+                        <DatePicker x:Name="FromDate" Width="130" SelectedDateChanged="Date_Changed"/>
+                        <TextBlock Text="and"/>
+                        <DatePicker x:Name="ToDate" Width="130" SelectedDateChanged="Date_Changed"/>
+                        <TextBlock Style="{StaticResource Hint}" Text="Modified on these days (from a year ago to today until you change them). Leave one empty for no limit."/>
                     </StackPanel>
 
                     <CheckBox x:Name="SizeCheck" Grid.Row="2" Content="Si_ze between:" Checked="Advanced_Changed" Unchecked="Advanced_Changed"/>

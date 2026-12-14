@@ -48,7 +48,7 @@ public sealed class AppSettings
         SearchHistory.Insert(0, pattern);
         if (SearchHistory.Count > SearchHistorySize) SearchHistory.RemoveRange(SearchHistorySize, SearchHistory.Count - SearchHistorySize);
     }
-    /// <summary>Last choice in Synchronize panels: subfolders too, or only this folder's files.</summary>
+    /// <summary>Last choice in Synchronize and Compare folders: subfolders too, or only this folder's files.</summary>
     public bool SyncSubfolders { get; set; } = true;
     public string Editor { get; set; } = "notepad.exe";
 
