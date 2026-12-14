@@ -6,8 +6,12 @@ namespace KreatonCommander.Services;
 public sealed record DeleteTarget(string Path, bool IsDirectory, bool IsCloud);
 
 /// <summary>OverwriteAllOlderOrSameSize: from here on, overwrite a target that is older than the source
-/// or has the same size; skip the rest.</summary>
-public enum ConflictChoice { Overwrite, OverwriteAll, OverwriteAllOlderOrSameSize, Skip, SkipAll, Cancel }
+/// or has the same size; skip the rest. Rename: keep both, the new file gets the name in
+/// <see cref="ConflictAnswer.NewName"/>; RenameAll: keep both from here on, as "name - copy 01.ext".</summary>
+public enum ConflictChoice { Overwrite, OverwriteAll, OverwriteAllOlderOrSameSize, Rename, RenameAll, Skip, SkipAll, Cancel }
+
+/// <summary>The answer to "the target file exists"; NewName is the full new target path for Rename.</summary>
+public readonly record struct ConflictAnswer(ConflictChoice Choice, string? NewName = null);
 
 public readonly record struct OpProgress(string CurrentItem, double Fraction);
 
@@ -15,7 +19,7 @@ public readonly record struct OpProgress(string CurrentItem, double Fraction);
 /// Copy / move / delete engine. Runs on a background thread; conflicts are resolved through
 /// a callback (which the UI marshals to a dialog). Per-item errors are collected, not thrown.
 /// </summary>
-public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, string, ConflictChoice> askConflict)
+public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, string, ConflictAnswer> askConflict)
 {
     private const long StreamCopyThreshold = 16L * 1024 * 1024; // bigger files get byte-level progress
 
@@ -180,7 +184,7 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
             length = new FileInfo(src).Length;
             Report(src);
 
-            if (!ShouldWrite(src, dst))
+            if (!ShouldWrite(src, ref dst))
             {
                 _doneBytes += length;
                 return;
@@ -259,15 +263,26 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
         }
     }
 
-    /// <summary>False when the user chose to skip an existing target. Throws on Cancel.</summary>
-    private bool ShouldWrite(string src, string dst)
+    /// <summary>False when the user chose to skip an existing target. Throws on Cancel.
+    /// Rename changes <paramref name="dst"/> to the new name, so both files are kept.</summary>
+    private bool ShouldWrite(string src, ref string dst)
     {
         if (!File.Exists(dst)) return true;
-        var choice = _conflictForAll ?? askConflict(src, dst);
-        if (choice is ConflictChoice.OverwriteAll or ConflictChoice.OverwriteAllOlderOrSameSize or ConflictChoice.SkipAll)
+        var answer = _conflictForAll is { } all ? new ConflictAnswer(all) : askConflict(src, dst);
+        var choice = answer.Choice;
+        if (choice is ConflictChoice.OverwriteAll or ConflictChoice.OverwriteAllOlderOrSameSize
+                   or ConflictChoice.RenameAll or ConflictChoice.SkipAll)
             _conflictForAll = choice;
         if (choice == ConflictChoice.Cancel) throw new OperationCanceledException();
         if (choice is ConflictChoice.Skip or ConflictChoice.SkipAll) return false;
+        if (choice is ConflictChoice.Rename or ConflictChoice.RenameAll)
+        {
+            var renamed = choice == ConflictChoice.Rename && !string.IsNullOrEmpty(answer.NewName)
+                ? answer.NewName
+                : UniqueCopyName(dst);
+            dst = renamed;
+            return ShouldWrite(src, ref dst);   // asks again in the rare case that name got taken meanwhile
+        }
         if (choice == ConflictChoice.OverwriteAllOlderOrSameSize)
         {
             var s = new FileInfo(src);
@@ -317,7 +332,7 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
                 if (name.EndsWith('/')) { Directory.CreateDirectory(dst); continue; }
                 Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
                 Report(display);
-                if (!ShouldWrite(display, dst)) { _doneBytes += entry.Length; continue; }
+                if (!ShouldWrite(display, ref dst)) { _doneBytes += entry.Length; continue; }
                 using (var input = entry.Open())
                 using (var output = new FileStream(dst, FileMode.Create, FileAccess.Write, FileShare.None))
                 {
