@@ -181,7 +181,7 @@ public partial class MainWindow : Window
             (Key.F5, none) => "Copy",
             (Key.F6, none) => "Move",
             (Key.F2, none) when !inText => "Rename",
-            (Key.F6, ModifierKeys.Alt) when !inText => "Rename",
+            (Key.F6, ModifierKeys.Shift) when !inText => "Rename",
             (Key.M, ModifierKeys.Control) when !inText => "MultiRename",
             (Key.F7, none) => "NewFolder",
             (Key.F7, ModifierKeys.Alt) => "Search",
