@@ -77,7 +77,7 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 | Open with Windows | Shift+Enter |
 | View / edit | F3 / F4 |
 | Copy / move to the other panel | F5 / F6 |
-| Rename | F2 / Alt+F6 |
+| Rename | F2 / Shift+F6 |
 | Multi-rename (replace text in the marked names) | Ctrl+M |
 | New folder | F7 |
 | Pack into a .zip / .gz | Alt+F5 |

@@ -18,7 +18,7 @@
                 <MenuItem Header="_Edit" InputGestureText="F4" Tag="Edit" Click="Cmd_Click"/>
                 <MenuItem Header="_Copy..." InputGestureText="F5" Tag="Copy" Click="Cmd_Click"/>
                 <MenuItem Header="_Move..." InputGestureText="F6" Tag="Move" Click="Cmd_Click"/>
-                <MenuItem Header="_Rename..." InputGestureText="F2 / Alt+F6" Tag="Rename" Click="Cmd_Click"/>
+                <MenuItem Header="_Rename..." InputGestureText="F2 / Shift+F6" Tag="Rename" Click="Cmd_Click"/>
                 <MenuItem Header="Pac_k into .zip / .gz..." InputGestureText="Alt+F5" Tag="Pack" Click="Cmd_Click"
                           ToolTip="Pack the marked files and folders (or the one under the cursor) into a zip file, or a single file into a .gz"/>
                 <MenuItem Header="_New folder..." InputGestureText="F7" Tag="NewFolder" Click="Cmd_Click"/>
