@@ -642,6 +642,7 @@ public partial class MainWindow : Window
             (src, dst) => Dispatcher.Invoke(() => OverwriteDialog.Ask(dlg, src, dst)))
         {
             ConfirmPermanentCloudDelete = paths => Dispatcher.Invoke(() => AskPermanentCloudDelete(dlg, paths)),
+            AskLocked = (path, message) => Dispatcher.Invoke(() => LockedDialog.Ask(dlg, path, message)),
         };
         IsEnabled = false;
         dlg.Show();

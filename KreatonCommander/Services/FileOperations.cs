@@ -15,6 +15,12 @@ public readonly record struct ConflictAnswer(ConflictChoice Choice, string? NewN
 
 public readonly record struct OpProgress(string CurrentItem, double Fraction);
 
+/// <summary>The answer to "the file is locked by ...".</summary>
+public enum LockedChoice { Retry, Skip, Cancel }
+
+/// <summary>A program has the file open; the message names it.</summary>
+public sealed class FileLockedException(string message, Exception inner) : IOException(message, inner);
+
 /// <summary>
 /// Copy / move / delete engine. Runs on a background thread; conflicts are resolved through
 /// a callback (which the UI marshals to a dialog). Per-item errors are collected, not thrown.
@@ -190,40 +196,8 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
                 return;
             }
 
-            if (move && SameVolume(src, dst))
-            {
-                try
-                {
-                    File.Move(src, dst, overwrite: true);
-                    _doneBytes += length;
-                    return;
-                }
-                // A cloud provider (iCloud Drive) refuses renaming a file out of its folder:
-                // "The operation is not supported by the cloud sync provider." Copy and delete instead.
-                catch (IOException) when (File.Exists(src)) { }
-            }
-
-            // An online-only cloud file is downloaded to be copied; when it stays (copy), free it up again
-            using (move ? default : CloudFiles.FreeAfterReading(src))
-            {
-                if (length < StreamCopyThreshold)
-                {
-                    File.Copy(src, dst, overwrite: true);
-                    _doneBytes += length;
-                }
-                else
-                {
-                    StreamCopy(src, dst, ct);
-                }
-            }
-            CloudFiles.ClearPinMarks(dst);
-
-            if (move)
-            {
-                ClearReadOnly(src);
-                File.Delete(src);
-            }
-            Report(src);
+            var target = dst;
+            WithLockRetry([src, dst], () => WriteFile(src, target, move, length, ct));
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
@@ -231,6 +205,44 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
             _doneBytes += length;
             Errors.Add($"{src}: {ex.Message}");
         }
+    }
+
+    private void WriteFile(string src, string dst, bool move, long length, CancellationToken ct)
+    {
+        if (move && SameVolume(src, dst))
+        {
+            try
+            {
+                File.Move(src, dst, overwrite: true);
+                _doneBytes += length;
+                return;
+            }
+            // A cloud provider (iCloud Drive) refuses renaming a file out of its folder:
+            // "The operation is not supported by the cloud sync provider." Copy and delete instead.
+            catch (IOException) when (File.Exists(src)) { }
+        }
+
+        // An online-only cloud file is downloaded to be copied; when it stays (copy), free it up again
+        using (move ? default : CloudFiles.FreeAfterReading(src))
+        {
+            if (length < StreamCopyThreshold)
+            {
+                File.Copy(src, dst, overwrite: true);
+                _doneBytes += length;
+            }
+            else
+            {
+                StreamCopy(src, dst, ct);
+            }
+        }
+        CloudFiles.ClearPinMarks(dst);
+
+        if (move)
+        {
+            ClearReadOnly(src);
+            File.Delete(src);
+        }
+        Report(src);
     }
 
     private void StreamCopy(string src, string dst, CancellationToken ct)
@@ -379,17 +391,17 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
             try
             {
                 bool isDir = Directory.Exists(path);
-                if (!toRecycleBin) DeletePermanently(path, isDir);
+                if (!toRecycleBin) WithLockRetry([path], () => DeletePermanently(path, isDir));
                 // Windows deletes an online-only cloud file for good, without a word, when asked to recycle it
                 else if (!isDir && CloudFiles.IsOnlineOnly(File.GetAttributes(path))) notRecyclable.Add(path);
                 else
                 {
-                    try { RecycleBin.Send(path); }
+                    try { WithLockRetry([path], () => RecycleBin.Send(path)); }
                     // e.g. iCloud Drive: "The operation is not supported by the cloud sync provider."
-                    catch (IOException) when (IsCloud(path)) { notRecyclable.Add(path); }
+                    catch (IOException e) when (e is not FileLockedException && IsCloud(path)) { notRecyclable.Add(path); }
                 }
             }
-            catch (Exception ex) when (!ct.IsCancellationRequested)
+            catch (Exception ex) when (ex is not OperationCanceledException && !ct.IsCancellationRequested)
             {
                 Errors.Add($"{path}: {ex.Message}");
             }
@@ -405,8 +417,8 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
                 {
                     ct.ThrowIfCancellationRequested();
                     Report(path, true);
-                    try { DeletePermanently(path, Directory.Exists(path)); }
-                    catch (Exception ex) when (!ct.IsCancellationRequested) { Errors.Add($"{path}: {ex.Message}"); }
+                    try { WithLockRetry([path], () => DeletePermanently(path, Directory.Exists(path))); }
+                    catch (Exception ex) when (ex is not OperationCanceledException && !ct.IsCancellationRequested) { Errors.Add($"{path}: {ex.Message}"); }
                 }
             }
             else if (ConfirmPermanentCloudDelete == null)
@@ -416,6 +428,42 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
             }
         }
         Report("Done", true);
+    }
+
+    /// <summary>
+    /// Asked (from the worker thread) when a file can't be changed because a program has it open:
+    /// the path and "The file is locked by X. Close it and press Retry." Unset: reported as an error.
+    /// </summary>
+    public Func<string, string, LockedChoice>? AskLocked { get; init; }
+
+    /// <summary>
+    /// Runs the action; when it fails and a program holds one of the paths open, says which and offers Retry.
+    /// Skip (or no one to ask) turns it into an error naming the program. Cancel stops the whole operation.
+    /// </summary>
+    private void WithLockRetry(string[] paths, Action action)
+    {
+        while (true)
+        {
+            try
+            {
+                action();
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                var path = paths.FirstOrDefault(p => FileLocks.Lockers(p).Count > 0);
+                if (path == null) throw;
+                var who = FileLocks.Lockers(path);
+                if (who.Count == 0) throw;   // let go meanwhile; the next round finds out
+                if (AskLocked == null) throw new FileLockedException(FileLocks.Message(path, who, retry: false), ex);
+                switch (AskLocked(path, FileLocks.Message(path, who)))
+                {
+                    case LockedChoice.Retry: continue;
+                    case LockedChoice.Cancel: throw new OperationCanceledException();
+                    default: throw new FileLockedException(FileLocks.Message(path, who, retry: false), ex);
+                }
+            }
+        }
     }
 
     private static bool IsCloud(string path)

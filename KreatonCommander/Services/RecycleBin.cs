@@ -24,11 +24,19 @@ public static class RecycleBin
             throw new OperationCanceledException();
     }
 
-    // SHFileOperation returns Win32 codes, an HRESULT, or a few old DE_ codes of its own
+    // SHFileOperation returns Win32 codes, an HRESULT, or a few old DE_ codes of its own. The DE_ codes
+    // overlap Win32 ones with other meanings: 0x7C would read "The system call level is not correct."
     private static string Describe(int code)
     {
         uint u = unchecked((uint)code);
         if ((u & 0xFFFF0000) == 0x80070000) code = (int)(u & 0xFFFF);
+        else switch (code)
+        {
+            case 0x78: return "Access to it was denied.";
+            case 0x79: case 0x81: return "The path is too long.";
+            case 0x7C: return "It is in use or can't be reached.";
+            case 0x402: case 0x10000: return "Windows could not move it to the Recycle Bin.";
+        }
         var msg = new Win32Exception(code).Message;
         return msg.StartsWith("Unknown error", StringComparison.OrdinalIgnoreCase)
             ? $"Could not move it to the Recycle Bin (error 0x{code:X})."
