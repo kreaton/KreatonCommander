@@ -44,18 +44,18 @@
 
     <StackPanel>
         <!-- Header band in the icon's colours -->
-        <Border Padding="26,20" BorderBrush="#F2B21B" BorderThickness="0,0,0,4">
+        <Border Padding="26,20" BorderBrush="#C2415F" BorderThickness="0,0,0,4">
             <Border.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="#1E2A78" Offset="0"/>
-                    <GradientStop Color="#2F55D4" Offset="1"/>
+                    <GradientStop Color="#5A0F22" Offset="0"/>
+                    <GradientStop Color="#8C1F3C" Offset="1"/>
                 </LinearGradientBrush>
             </Border.Background>
             <StackPanel Orientation="Horizontal">
                 <Image x:Name="AppIcon" Width="64" Height="64" RenderOptions.BitmapScalingMode="HighQuality"/>
                 <StackPanel Margin="18,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="Kreaton Commander" FontSize="22" FontWeight="SemiBold" Foreground="White"/>
-                    <TextBlock x:Name="VersionText" Margin="0,3,0,0" Foreground="#C8D2F5"
+                    <TextBlock x:Name="VersionText" Margin="0,3,0,0" Foreground="#F1D6DD"
                                ToolTip="Version · build time · commit"/>
                 </StackPanel>
             </StackPanel>

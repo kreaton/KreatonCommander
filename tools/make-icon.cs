@@ -4,39 +4,33 @@
 #:property PublishTrimmed=false
 
 // Renders the Kreaton Commander icon with WPF and writes a multi-size .ico plus a preview PNG.
-//   dotnet run tools/make-icon.cs -- <output folder>
+//   dotnet run tools/make-icon.cs -- <output folder> [tile colour] [letter colour]
+// The colours default to burgundy with a warm, slightly tinted white; the earlier flat blue was #2457E6 with #FFC21A.
 // The design is drawn on a 256 x 256 canvas and scaled; the smallest sizes drop the fine details.
 
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
-using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 
 var outDir = args.Length > 0 ? args[0] : ".";
+var tileColor = args.Length > 1 ? args[1] : "#7A1730";
+var letterColor = args.Length > 2 ? args[2] : "#F8ECEE";
 Directory.CreateDirectory(outDir);
 
 var thread = new Thread(() =>
 {
     int[] sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
-    var pngs = sizes.Select(s => (Size: s, Png: Render(s))).ToList();
+    var pngs = sizes.Select(s => (Size: s, Png: Render(s, tileColor, letterColor))).ToList();
     WriteIco(System.IO.Path.Combine(outDir, "KreatonCommander.ico"), pngs);
     File.WriteAllBytes(System.IO.Path.Combine(outDir, "KreatonCommander-256.png"), pngs[^1].Png);
-    File.WriteAllBytes(System.IO.Path.Combine(outDir, "preview.png"), RenderPreview(sizes));
+    File.WriteAllBytes(System.IO.Path.Combine(outDir, "preview.png"), RenderPreview(sizes, tileColor, letterColor));
 });
 thread.SetApartmentState(ApartmentState.STA);
 thread.Start();
 thread.Join();
 Console.WriteLine($"Icon written to {System.IO.Path.GetFullPath(outDir)}");
-
-static Brush Gradient(string from, string to, double angle = 45)
-{
-    var b = new LinearGradientBrush((Color)ColorConverter.ConvertFromString(from),
-        (Color)ColorConverter.ConvertFromString(to), angle);
-    b.Freeze();
-    return b;
-}
 
 static Geometry Poly(params double[] xy)
 {
@@ -47,93 +41,45 @@ static Geometry Poly(params double[] xy)
     return g;
 }
 
-static Visual Design(int size)
+static Visual Design(int size, string tileColor, string letterColor)
 {
-    bool detailed = size >= 40;
+    // Flat: one solid tile and one solid letter, no gradients, gloss or shadows, so it stays crisp at 16 px.
     var canvas = new System.Windows.Controls.Canvas { Width = 256, Height = 256 };
 
-    // Tile: deep indigo to electric blue, rounded like Windows 11 app icons.
     double inset = size <= 24 ? 4 : 12;
     var tile = new Rectangle
     {
         Width = 256 - 2 * inset, Height = 256 - 2 * inset, RadiusX = 52, RadiusY = 52,
-        Fill = Gradient("#1E1B4B", "#2563EB", 50)
+        Fill = Solid(tileColor)
     };
     System.Windows.Controls.Canvas.SetLeft(tile, inset);
     System.Windows.Controls.Canvas.SetTop(tile, inset);
     canvas.Children.Add(tile);
 
-    if (detailed)
-    {
-        // The commander's two panels, faintly, behind the letter.
-        foreach (var x in new[] { 40.0, 134.0 })
-        {
-            var pane = new Rectangle
-            {
-                Width = 82, Height = 168, RadiusX = 10, RadiusY = 10,
-                Fill = new SolidColorBrush(Color.FromArgb(28, 255, 255, 255)),
-                Stroke = new SolidColorBrush(Color.FromArgb(46, 255, 255, 255)), StrokeThickness = 2
-            };
-            System.Windows.Controls.Canvas.SetLeft(pane, x);
-            System.Windows.Controls.Canvas.SetTop(pane, 44);
-            canvas.Children.Add(pane);
-        }
-        // Soft gloss on the upper half.
-        var gloss = new Rectangle
-        {
-            Width = 232, Height = 116, RadiusX = 52, RadiusY = 52,
-            Fill = new LinearGradientBrush(Color.FromArgb(60, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90)
-        };
-        System.Windows.Controls.Canvas.SetLeft(gloss, 12);
-        System.Windows.Controls.Canvas.SetTop(gloss, 12);
-        canvas.Children.Add(gloss);
-    }
-
-    // The K as one solid letter in one warm gold gradient: the stem, an upper arm that ends in an
-    // arrow (moving files to the other panel) and a straight lower leg branching off the arm.
-    var letter = new System.Windows.Controls.Canvas { Width = 256, Height = 256 };
-    var gold = new LinearGradientBrush
-    {
-        StartPoint = new Point(0, 0), EndPoint = new Point(0.35, 1),
-        GradientStops =
-        [
-            new GradientStop((Color)ColorConverter.ConvertFromString("#FEF3C7"), 0),
-            new GradientStop((Color)ColorConverter.ConvertFromString("#FBBF24"), 0.45),
-            new GradientStop((Color)ColorConverter.ConvertFromString("#EA8A0C"), 1)
-        ]
-    };
-
+    // The K: the stem, an upper arm that ends in an arrow (moving files to the other panel) and a straight
+    // lower leg branching off the arm, as one shape in one flat colour.
     var stem = Poly(62, 46, 106, 46, 106, 210, 62, 210);
-    // Upper arm: a thick diagonal from the stem with an arrow head pointing up-right.
     var arm = Poly(100, 125, 158, 74, 140, 58, 212, 42, 196, 114, 180, 98, 100, 170);
-    // Lower leg: a straight stroke from the underside of the arm down to the baseline.
     var leg = Poly(122, 150, 152, 123, 210, 210, 160, 210);
     Geometry k = new CombinedGeometry(GeometryCombineMode.Union,
         new CombinedGeometry(GeometryCombineMode.Union, stem, arm), leg);
-    k = k.GetFlattenedPathGeometry();
-
-    letter.Children.Add(new System.Windows.Shapes.Path
-    {
-        Fill = gold,
-        Data = k,
-        // A thin darker edge keeps the shape crisp against the blue at small sizes.
-        Stroke = new SolidColorBrush(Color.FromArgb(size >= 32 ? (byte)90 : (byte)0, 0x9A, 0x34, 0x12)),
-        StrokeThickness = 2,
-        StrokeLineJoin = PenLineJoin.Round
-    });
-
-    if (size >= 32)
-        letter.Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 14, ShadowDepth = 5, Opacity = 0.45, Direction = 300 };
-    canvas.Children.Add(letter);
+    canvas.Children.Add(new System.Windows.Shapes.Path { Fill = Solid(letterColor), Data = k.GetFlattenedPathGeometry() });
 
     canvas.Measure(new Size(256, 256));
     canvas.Arrange(new Rect(0, 0, 256, 256));
     return canvas;
 }
 
-static byte[] Render(int size)
+static Brush Solid(string color)
 {
-    var visual = Design(size);
+    var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
+    b.Freeze();
+    return b;
+}
+
+static byte[] Render(int size, string tileColor, string letterColor)
+{
+    var visual = Design(size, tileColor, letterColor);
     var dv = new DrawingVisual();
     using (var dc = dv.RenderOpen())
     {
@@ -146,7 +92,7 @@ static byte[] Render(int size)
     return Png(bmp);
 }
 
-static byte[] RenderPreview(int[] sizes)
+static byte[] RenderPreview(int[] sizes, string tileColor, string letterColor)
 {
     var dv = new DrawingVisual();
     double width = sizes.Sum() + 20 * (sizes.Length + 1);
@@ -157,7 +103,7 @@ static byte[] RenderPreview(int[] sizes)
         double x = 20;
         foreach (var s in sizes)
         {
-            var img = BitmapFrame.Create(new MemoryStream(Render(s)));
+            var img = BitmapFrame.Create(new MemoryStream(Render(s, tileColor, letterColor)));
             dc.DrawImage(img, new Rect(x, 266 - s, s, s));
             dc.DrawImage(img, new Rect(x, 542 - s, s, s));
             x += s + 20;
