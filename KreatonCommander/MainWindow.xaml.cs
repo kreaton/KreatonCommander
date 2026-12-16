@@ -102,6 +102,7 @@ public partial class MainWindow : Window
         LoadCommandHistory();
         Loaded += async (_, _) =>
         {
+            StartEverythingWatch();
             await LeftPanel.InitTabsAsync(StartTabs(_settings.LeftTabs, _settings.LeftPath), _settings.LeftActiveTab);
             await RightPanel.InitTabsAsync(StartTabs(_settings.RightTabs, _settings.RightPath), _settings.RightActiveTab);
             SetActive(LeftPanel);
@@ -1317,6 +1318,55 @@ public partial class MainWindow : Window
         new AboutWindow(CheckForUpdatesAsync, ShowShortcuts) { Owner = this }.ShowDialog();
 
     private void InfoButton_Click(object sender, RoutedEventArgs e) => ShowAbout();
+
+    // ------------------------------------------------------------------ Everything (voidtools)
+
+    private static readonly SolidColorBrush EverythingOrange = Freeze(new SolidColorBrush(Color.FromRgb(0xF2, 0x8C, 0x28)));
+    private DispatcherTimer? _everythingTimer;
+    private (EverythingState State, bool On)? _everythingShown;
+
+    private static SolidColorBrush Freeze(SolidColorBrush b) { b.Freeze(); return b; }
+
+    /// <summary>Keeps the magnifier in the title bar showing whether Everything is ready; a window lookup every few seconds.</summary>
+    private void StartEverythingWatch()
+    {
+        UpdateEverythingButton();
+        _everythingTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _everythingTimer.Tick += (_, _) => UpdateEverythingButton();
+        _everythingTimer.Start();
+    }
+
+    /// <summary>Orange only when Everything is ready and turned on in its pane, so Find Files really uses it.</summary>
+    private void UpdateEverythingButton()
+    {
+        EverythingState state;
+        try { state = Everything.IsAvailable ? EverythingState.Ready : Everything.GetStatus().State; }
+        catch { state = EverythingState.NotInstalled; }
+        bool on = _settings.UseEverything;
+        if (_everythingShown == (state, on)) return;
+        _everythingShown = (state, on);
+
+        string? version = null;
+        try { version = Everything.GetStatus().Version; } catch { }   // only when something changed: cheap enough
+        var name = version is null ? "Everything" : $"Everything {version}";
+        if (state == EverythingState.Ready && on) EverythingIcon.Foreground = EverythingOrange;
+        else EverythingIcon.ClearValue(TextBlock.ForegroundProperty);
+        EverythingButton.ToolTip = state switch
+        {
+            EverythingState.Ready when on => $"{name} is running: Find Files gets names from it in milliseconds",
+            EverythingState.Ready => $"{name} is running, but turned off for Find Files: click to turn it on",
+            EverythingState.Loading => $"{name} is starting (reading its database)",
+            EverythingState.Installed => $"{name} is installed but not running: click to start it",
+            _ => "Everything is not installed: click to get it (makes Find Files much faster)",
+        };
+    }
+
+    private void EverythingButton_Click(object sender, RoutedEventArgs e)
+    {
+        new EverythingWindow(_settings) { Owner = this }.ShowDialog();
+        _everythingShown = null;
+        UpdateEverythingButton();
+    }
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {

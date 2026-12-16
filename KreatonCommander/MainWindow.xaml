@@ -143,10 +143,18 @@
                 <Border DockPanel.Dock="Right" Width="1" Margin="6,10" Background="#43454A"/>
                 <Button DockPanel.Dock="Right" Style="{StaticResource BarIconButton}" Click="InfoButton_Click"
                         ToolTip="About Kreaton Commander, and check for updates" Content="&#xE946;"/>
+                <!-- Everything (voidtools): the magnifier, mirrored so its handle points left, turns orange while
+                     Everything is running and ready -->
+                <Button x:Name="EverythingButton" DockPanel.Dock="Right" Style="{StaticResource BarIconButton}"
+                        Click="EverythingButton_Click" ToolTip="Everything: not running">
+                    <TextBlock x:Name="EverythingIcon" Text="&#xE721;" RenderTransformOrigin="0.5,0.5">
+                        <TextBlock.RenderTransform>
+                            <ScaleTransform ScaleX="-1"/>
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                </Button>
                 <Button DockPanel.Dock="Right" Style="{StaticResource BarIconButton}" Tag="Settings" Click="Cmd_Click"
                         ToolTip="Settings" Content="&#xE713;"/>
-                <Button DockPanel.Dock="Right" Style="{StaticResource BarIconButton}" Tag="Search" Click="Cmd_Click"
-                        ToolTip="Find files (Alt+F7)" Content="&#xE721;"/>
 
                 <Image x:Name="TitleIcon" Width="20" Height="20" Margin="12,0,4,0" VerticalAlignment="Center"
                        RenderOptions.BitmapScalingMode="HighQuality"/>
