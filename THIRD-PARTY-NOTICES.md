@@ -19,6 +19,7 @@ The libraries have no further (transitive) dependencies.
 | Component | Licence | Source |
 |---|---|---|
 | Microsoft Edge WebView2 Runtime (draws the Markdown view; part of Windows 11, not bundled) | Microsoft software licence terms | [developer.microsoft.com](https://developer.microsoft.com/microsoft-edge/webview2/) |
+| Everything by voidtools (optional; Find Files gets names from it when it runs, through the window-message IPC of the Everything SDK's `everything_ipc.h`, written here from scratch; the Everything panel downloads the official installer from voidtools.com and runs it only when validly signed by voidtools) | Freeware, voidtools licence | [voidtools.com](https://www.voidtools.com) |
 
 ## Build, test and tooling (not distributed)
 
