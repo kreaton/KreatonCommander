@@ -207,7 +207,9 @@ public partial class MainWindow : Window
         MaxButton.Content = max ? "\uE923" : "\uE922";
         MaxButton.ToolTip = max ? "Restore" : "Maximize";
         // A maximized window reaches past the screen edges by its (invisible) resize border: keep the content in view
-        Root.Margin = max ? SystemParameters.WindowResizeBorderThickness : new Thickness(0);
+        // (plus one pixel on the left, so the content does not sit flush against the screen edge)
+        var b = SystemParameters.WindowResizeBorderThickness;
+        Root.Margin = max ? new Thickness(b.Left + 1, b.Top, b.Right, b.Bottom) : new Thickness(0);
     }
 
     private static string AsFolderTarget(string path) =>
