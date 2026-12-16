@@ -207,11 +207,54 @@ public partial class MainWindow : Window
         bool max = WindowState == WindowState.Maximized;
         MaxButton.Content = max ? "\uE923" : "\uE922";
         MaxButton.ToolTip = max ? "Restore" : "Maximize";
-        // A maximized window reaches past the screen edges by its (invisible) resize border: keep the content in view
-        // (plus one pixel on the left, so the content does not sit flush against the screen edge)
-        var b = SystemParameters.WindowResizeBorderThickness;
-        Root.Margin = max ? new Thickness(b.Left + 1, b.Top, b.Right, b.Bottom) : new Thickness(0);
+        UpdateMaximizedMargin();
+        // The window has its maximized size only once the state change is through: measure again then
+        if (max) Dispatcher.BeginInvoke(UpdateMaximizedMargin, DispatcherPriority.Loaded);
     }
+
+    /// <summary>
+    /// Space kept free at the left screen edge when maximized, so the content does not sit flush against it.
+    /// The title bar still reaches all the way to the edge.
+    /// </summary>
+    private const double MaximizedLeftGutter = 1;
+
+    /// <summary>
+    /// A maximized window reaches past the screen edges by its invisible resize border:
+    /// keep the content inside the screen, plus a small gutter on the left.
+    /// </summary>
+    private void UpdateMaximizedMargin()
+    {
+        if (WindowState != WindowState.Maximized)
+        {
+            Root.Margin = new Thickness(0);
+            TitleBar.Margin = new Thickness(0);
+            return;
+        }
+        // The overhang is the sizing frame plus the padded border, in physical pixels at this window's DPI.
+        // SystemParameters.WindowResizeBorderThickness leaves out the padded border, so it is too small;
+        // the window rect is no help either while the window is still on its way to being maximized.
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var dpiValue = (uint)Math.Round(96 * dpi.DpiScaleX);
+        int padded = GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpiValue);
+        double x = (GetSystemMetricsForDpi(SM_CXFRAME, dpiValue) + padded) / dpi.DpiScaleX;
+        double y = (GetSystemMetricsForDpi(SM_CYFRAME, dpiValue) + padded) / dpi.DpiScaleY;
+        var sys = SystemParameters.WindowResizeBorderThickness;
+        var over = new Thickness(Math.Max(x, sys.Left), Math.Max(y, sys.Top), Math.Max(x, sys.Right), Math.Max(y, sys.Bottom));
+        Root.Margin = new Thickness(over.Left + MaximizedLeftGutter, over.Top, over.Right, over.Bottom);
+        TitleBar.Margin = new Thickness(-MaximizedLeftGutter, 0, 0, 0);
+    }
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        if (WindowState == WindowState.Maximized)
+            Dispatcher.BeginInvoke(UpdateMaximizedMargin, DispatcherPriority.Loaded);
+    }
+
+    private const int SM_CXFRAME = 32, SM_CYFRAME = 33, SM_CXPADDEDBORDER = 92;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern int GetSystemMetricsForDpi(int index, uint dpi);
 
     private static string AsFolderTarget(string path) =>
         path.EndsWith(Path.DirectorySeparatorChar) ? path : path + Path.DirectorySeparatorChar;
