@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using KreatonCommander.Controls;
 using KreatonCommander.Dialogs;
@@ -76,6 +77,8 @@ public partial class MainWindow : Window
         };
 
         Title = "Kreaton Commander v" + BuildInfo.Version;
+        TitleIcon.Source = IconFrame(20);
+        SourceInitialized += (_, _) => TitleIcon.Source = IconFrame(20 * VisualTreeHelper.GetDpi(this).DpiScaleX);
         VersionStatus.Text = "v" + BuildInfo.Version;
         VersionStatus.ToolTip = BuildInfo.Display;
         BackgroundUpdate.UpdateReady += v => Dispatcher.BeginInvoke(() => ShowUpdateReady(v));
@@ -157,7 +160,55 @@ public partial class MainWindow : Window
         UpdateCmdPath();
     }
 
-    private void UpdateCmdPath() => CmdPathText.Text = _active.RealFolder + ">";
+    private void UpdateCmdPath()
+    {
+        CmdPathText.Text = _active.RealFolder + ">";
+        UpdateFolderWidget();
+    }
+
+    // ------------------------------------------------------------------ title bar
+
+    /// <summary>The folder widget in the title bar: the active panel's folder name, the full path as tooltip.</summary>
+    private void UpdateFolderWidget()
+    {
+        var path = _active.CurrentPath;
+        var name = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar));
+        FolderWidgetText.Text = string.IsNullOrEmpty(name) ? path : name;
+        FolderWidget.ToolTip = $"{path}\nClick for the most used folders (Ctrl+D)";
+    }
+
+    /// <summary>The frame of the app icon closest to the given size in pixels.</summary>
+    private static System.Windows.Media.ImageSource? IconFrame(double pixels)
+    {
+        try
+        {
+            var decoder = new System.Windows.Media.Imaging.IconBitmapDecoder(
+                new Uri("pack://application:,,,/Assets/KreatonCommander.ico"),
+                System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+            return decoder.Frames.Where(f => f.PixelWidth >= pixels).OrderBy(f => f.PixelWidth).FirstOrDefault()
+                   ?? decoder.Frames.OrderByDescending(f => f.PixelWidth).First();
+        }
+        catch { return null; }
+    }
+
+    private void Minimize_Click(object sender, RoutedEventArgs e) => SystemCommands.MinimizeWindow(this);
+
+    private void MaxRestore_Click(object sender, RoutedEventArgs e)
+    {
+        if (WindowState == WindowState.Maximized) SystemCommands.RestoreWindow(this);
+        else SystemCommands.MaximizeWindow(this);
+    }
+
+    private void CloseWindow_Click(object sender, RoutedEventArgs e) => SystemCommands.CloseWindow(this);
+
+    private void Window_StateChanged(object? sender, EventArgs e)
+    {
+        bool max = WindowState == WindowState.Maximized;
+        MaxButton.Content = max ? "\uE923" : "\uE922";
+        MaxButton.ToolTip = max ? "Restore" : "Maximize";
+        // A maximized window reaches past the screen edges by its (invisible) resize border: keep the content in view
+        Root.Margin = max ? SystemParameters.WindowResizeBorderThickness : new Thickness(0);
+    }
 
     private static string AsFolderTarget(string path) =>
         path.EndsWith(Path.DirectorySeparatorChar) ? path : path + Path.DirectorySeparatorChar;
@@ -1227,22 +1278,23 @@ public partial class MainWindow : Window
         {
             var c = _commands.FirstOrDefault(c => c.Tag == _buttons[i]);
             var dot = CommandListWindow.Dot(i + 1);
-            dot.Margin = new Thickness(2, 2, 0, 0);
+            dot.Margin = new Thickness(4, 0, 0, 0);
             dot.HorizontalAlignment = HorizontalAlignment.Left;
-            dot.VerticalAlignment = VerticalAlignment.Top;
+            dot.VerticalAlignment = VerticalAlignment.Center;
             dot.ToolTip = null;
 
-            // Two lines: the command's name, and its key a little smaller below
-            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(20, 3, 6, 3) };
-            text.Children.Add(new TextBlock
+            // One line, the size of the menus in the title bar: the command's name, and its key dimmer beside it
+            var text = new StackPanel
             {
-                Text = c?.Name ?? "", TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center,
-            });
+                Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(22, 0, 6, 0),
+            };
+            text.Children.Add(new TextBlock { Text = c?.Name ?? "", FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
             if (c?.MainKey.Length > 0)
                 text.Children.Add(new TextBlock
                 {
                     Text = c.MainKey, FontSize = 11, Foreground = System.Windows.Media.Brushes.DimGray,
-                    TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center,
+                    Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
                 });
             var content = new Grid();
             content.Children.Add(text);
