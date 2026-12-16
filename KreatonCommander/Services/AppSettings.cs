@@ -50,6 +50,8 @@ public sealed class AppSettings
     }
     /// <summary>Last choice in Synchronize and Compare folders: subfolders too, or only this folder's files.</summary>
     public bool SyncSubfolders { get; set; } = true;
+    /// <summary>Find Files asks Everything (voidtools) for names when it is running, instead of walking the folders.</summary>
+    public bool UseEverything { get; set; } = true;
     public string Editor { get; set; } = "notepad.exe";
 
     /// <summary>The key that starts the app or brings it to the front, such as "Ctrl+Alt+K"; null when off.</summary>

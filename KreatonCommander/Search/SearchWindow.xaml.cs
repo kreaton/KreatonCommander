@@ -274,11 +274,15 @@ public partial class SearchWindow : Window
         string outcome;
         try
         {
+            // A plain name search: let Everything answer for the folders it knows, and walk only the rest
+            var walk = folders;
+            if (_settings.UseEverything && matcher == null && !emptyFolders && !duplicates && HiddenCheck.IsChecked == true)
+                walk = await RunEverythingSearchAsync(folders, patterns, filter, options.RecurseSubdirectories, ct);
             await Task.Run(() =>
             {
-                if (emptyFolders) RunEmptyFolderSearch(folders, patterns, filter, options, ct);
-                else if (duplicates) RunDuplicateSearch(folders, patterns, filter, options, ct);
-                else RunSearch(folders, patterns, filter, options, matcher, encoding, skipBinary, ct);
+                if (emptyFolders) RunEmptyFolderSearch(walk, patterns, filter, options, ct);
+                else if (duplicates) RunDuplicateSearch(walk, patterns, filter, options, ct);
+                else RunSearch(walk, patterns, filter, options, matcher, encoding, skipBinary, ct);
             }, ct);
             outcome = "Done";
         }
@@ -305,6 +309,69 @@ public partial class SearchWindow : Window
         _settings.Save();
         PatternBox.ItemsSource = _settings.SearchHistory.ToList();
         PatternBox.Text = text;   // a new list must not change what is typed
+    }
+
+    /// <summary>
+    /// Asks Everything for the names under each folder it covers and queues the matches like the walk does. Returns the
+    /// folders it couldn't answer for (not running, network or non-NTFS drive, not in its index, an error), to walk.
+    /// The patterns and the date/size filter are checked here too, so the results are the same as from walking.
+    /// Runs on the UI thread: Everything's replies arrive as window messages.
+    /// </summary>
+    private async Task<string[]> RunEverythingSearchAsync(string[] folders, string[] patterns, SearchFilter filter,
+        bool subfolders, CancellationToken ct)
+    {
+        const uint PageSize = 50_000;
+        var walk = new List<string>();
+        int answered = 0;
+        var client = Everything.Client;
+        foreach (var folder in folders)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!Directory.Exists(folder)) continue;
+            var root = Path.GetFullPath(folder);
+            if (!await Everything.CoversAsync(client, root)) { walk.Add(folder); continue; }
+
+            _currentDir = root + "  (Everything)";
+            var prefix = root.TrimEnd('\\') + "\\";
+            var query = $"{Everything.PathTerm(root, subfolders)} {Everything.NameTerm(patterns)}".Trim();
+            var found = new List<SearchResult>();
+            try
+            {
+                uint offset = 0, total;
+                do
+                {
+                    var page = await client.SearchAsync(query, offset, PageSize, ct);
+                    total = page.Total;
+                    offset += (uint)page.Items.Count;
+                    Interlocked.Add(ref _scanned, page.Items.Count);
+                    foreach (var item in page.Items)
+                    {
+                        if (!item.FullPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+                        var name = Path.GetFileName(item.FullPath);
+                        if (!Wildcard.IsMatch(name, patterns)) continue;
+                        var size = item.IsFolder || item.Size < 0 ? 0 : item.Size;
+                        if (!filter.IsEmpty && !filter.Matches(new DateTimeOffset(item.ModifiedUtc), size, item.IsFolder)) continue;
+                        found.Add(new SearchResult
+                        {
+                            FullPath = item.FullPath, Name = name, Folder = Path.GetDirectoryName(item.FullPath) ?? "",
+                            Root = root, IsDirectory = item.IsFolder, Size = size,
+                            Modified = item.ModifiedUtc == DateTime.MinValue ? DateTime.MinValue : item.ModifiedUtc.ToLocalTime(),
+                        });
+                    }
+                    if (page.Items.Count == 0) break;
+                } while (offset < total);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                walk.Add(folder);   // Everything stopped or refused: walk this one after all
+                continue;
+            }
+            foreach (var r in found) _pending.Enqueue(r);
+            answered++;
+        }
+        if (answered > 0)
+            _summary = walk.Count == 0 ? " · names from Everything" : $" · {answered} folder(s) from Everything, {walk.Count} walked";
+        return walk.ToArray();
     }
 
     private void RunSearch(string[] folders, string[] patterns, SearchFilter filter, EnumerationOptions options,
