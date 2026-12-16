@@ -118,7 +118,8 @@ Press **F1** in the app for the full list, including the viewer's keys. It opens
 - Panels refresh by themselves when files change on disk.
 - In the Markdown view, links to other files open in the viewer and web links open in your browser. Scripts in a Markdown file never run.
 - Your tabs, window position, settings, command history and most used folders are kept in `%AppData%\KreatonCommander\settings.json`.
-- The **ⓘ** button at the top right opens About, with **Check for updates** and the keyboard shortcuts. The version is also in the window's title bar and at the bottom right of the window; hover over the one at the bottom to see the build time and commit.
+- The title bar holds the menus and a folder button that shows the active folder and opens the most used folders. At its right, the magnifier opens **Search**, the gear opens **Settings**, and the **ⓘ** button opens About, with **Check for updates** and the keyboard shortcuts.
+- The version is at the bottom right of the window; hover over it to see the build time and commit.
 
 ---
 
