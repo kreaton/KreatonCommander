@@ -28,6 +28,21 @@ public sealed class PanelTab : INotifyPropertyChanged
 
     public string? SelectedName { get; set; }
 
+    /// <summary>The last folders browsed in this tab, oldest first, for back/forward (Ctrl+Left/Right).</summary>
+    public List<string> History { get; } = [];
+    public int HistoryIndex { get; set; } = -1;
+    public const int HistorySize = 5;
+
+    /// <summary>Records a visit: drops anything ahead of the current entry and keeps the last five.</summary>
+    public void Record(string path)
+    {
+        if (HistoryIndex >= 0 && string.Equals(History[HistoryIndex], path, StringComparison.OrdinalIgnoreCase)) return;
+        if (HistoryIndex < History.Count - 1) History.RemoveRange(HistoryIndex + 1, History.Count - HistoryIndex - 1);
+        History.Add(path);
+        if (History.Count > HistorySize) History.RemoveRange(0, History.Count - HistorySize);
+        HistoryIndex = History.Count - 1;
+    }
+
     public string Path
     {
         get => _path;
@@ -344,6 +359,29 @@ public partial class FilePanel : UserControl
     public Task NavigateAsync(string path, string? selectName = null, bool? focus = null) =>
         LoadAsync(path, selectName, null, -1, focus);
 
+    /// <summary>Back (-1) or forward (+1) through the last folders browsed in this tab.</summary>
+    public async Task GoHistoryAsync(int delta)
+    {
+        var tab = _activeTab;
+        if (tab == null) return;
+        int idx = tab.HistoryIndex + delta;
+        // Skip folders that are gone (deleted, drive removed).
+        while (idx >= 0 && idx < tab.History.Count && !LocationExists(tab.History[idx]))
+        {
+            tab.History.RemoveAt(idx);
+            if (idx <= tab.HistoryIndex) tab.HistoryIndex--;
+            if (delta < 0) idx--;
+        }
+        if (idx < 0 || idx >= tab.History.Count) return;
+        string target = tab.History[idx];
+        // Going back up to a parent: put the cursor on the folder we came out of.
+        string? select = null;
+        var prefix = Path.TrimEndingDirectorySeparator(target) + "\\";
+        if (CurrentPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            select = CurrentPath[prefix.Length..].Split('\\')[0];
+        if (await LoadAsync(target, select, null, -1, true, recordHistory: false)) tab.HistoryIndex = idx;
+    }
+
     public async Task RefreshAsync(bool? focus = null)
     {
         if (string.IsNullOrEmpty(CurrentPath)) return;
@@ -361,7 +399,8 @@ public partial class FilePanel : UserControl
 
     private sealed record Location(List<FileItem> Items, string? Archive, string Inner);
 
-    private async Task LoadAsync(string path, string? selectName, HashSet<string>? marks, int fallbackIndex, bool? focus)
+    private async Task<bool> LoadAsync(string path, string? selectName, HashSet<string>? marks, int fallbackIndex, bool? focus,
+        bool recordHistory = true)
     {
         int version = ++_loadVersion;
         string full;
@@ -381,9 +420,9 @@ public partial class FilePanel : UserControl
                 MessageBox.Show(Window.GetWindow(this), ex.Message, "Kreaton Commander",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             }
-            return;
+            return false;
         }
-        if (version != _loadVersion) return; // a newer navigation won
+        if (version != _loadVersion) return false; // a newer navigation won
 
         bool hadFocus = focus ?? (IsKeyboardFocusWithin && !PathBox.IsKeyboardFocusWithin);
         bool moved = !string.Equals(full, CurrentPath, StringComparison.OrdinalIgnoreCase);
@@ -395,7 +434,11 @@ public partial class FilePanel : UserControl
         CurrentPath = full;
         _archiveFile = location.Archive;
         _archiveInner = location.Inner;
-        if (_activeTab != null) _activeTab.Path = full;
+        if (_activeTab != null)
+        {
+            _activeTab.Path = full;
+            if (recordHistory) _activeTab.Record(full);
+        }
         PathBox.Text = full;
         UpdateHeader();
         if (moved) ClearFilterState();   // a filter belongs to one folder; a refresh keeps it
@@ -417,6 +460,7 @@ public partial class FilePanel : UserControl
 
         PathChanged?.Invoke(this, EventArgs.Empty);
         if (moved) Navigated?.Invoke(this, full);
+        return true;
     }
 
     private static Location ReadLocation(string path, bool showHidden)

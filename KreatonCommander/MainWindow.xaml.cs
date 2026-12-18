@@ -305,6 +305,8 @@ public partial class MainWindow : Window
             (Key.F1, ModifierKeys.Alt) => "DriveLeft",
             (Key.F2, ModifierKeys.Alt) => "DriveRight",
             (Key.R, ModifierKeys.Control) => "Refresh",
+            (Key.Left, ModifierKeys.Control) when !inText => "HistoryBack",
+            (Key.Right, ModifierKeys.Control) when !inText => "HistoryForward",
             (Key.H, ModifierKeys.Control) => "ToggleHidden",
             (Key.U, ModifierKeys.Control) => "Swap",
             (Key.P, ModifierKeys.Control) => "SameFolder",
@@ -360,6 +362,8 @@ public partial class MainWindow : Window
             case "DriveLeft": LeftPanel.OpenDriveList(); break;
             case "DriveRight": RightPanel.OpenDriveList(); break;
             case "Refresh": await _active.RefreshAsync(focus: true); break;
+            case "HistoryBack": await _active.GoHistoryAsync(-1); break;
+            case "HistoryForward": await _active.GoHistoryAsync(1); break;
             case "ToggleHidden": await SetShowHiddenAsync(!_settings.ShowHidden); break;
             case "Swap": await SwapAsync(); break;
             case "SameFolder": await Other.NavigateAsync(_active.CurrentPath, _active.CurrentItem?.Name, focus: false); break;
