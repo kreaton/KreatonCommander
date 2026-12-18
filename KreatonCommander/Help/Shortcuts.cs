@@ -26,6 +26,7 @@ public static partial class Shortcuts
             S("Enter", "Open folder, zip file or file"),
             S("Backspace / Ctrl+PgUp", "Parent folder"),
             S("Ctrl+PgDn", "Open folder under the cursor"),
+            S("Ctrl+← / Ctrl+→", "Back / forward through the last 5 folders browsed in this panel"),
             S("Shift+Enter", "Open with Windows (e.g. a zip in its own app)"),
             S("A–Z", "Jump to the next file starting with the letter (again: the one after)"),
             S("Ctrl+F", "Filter: show only names containing the text (Esc clears)"),
