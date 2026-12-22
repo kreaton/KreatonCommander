@@ -8,7 +8,9 @@
 ![WPF](https://img.shields.io/badge/UI-WPF-lightgrey)
 [![GitHub stars](https://img.shields.io/github/stars/kreaton/KreatonCommander?style=flat&logo=github&color=yellow)](https://github.com/kreaton/KreatonCommander/stargazers)
 
-⭐ If Kreaton Commander earns a place on your machine, [star it on GitHub](https://github.com/kreaton/KreatonCommander) — it's free, made by one developer, and stars are how other people find it.
+⭐ If Kreaton Commander earns a place on your machine, [star it on GitHub](https://github.com/kreaton/KreatonCommander) — it's free, made by one developer, and stars are how other people find it. I'd also be grateful if you <a href="https://www.buymeacoffee.com/phejndorf"><img src="https://img.shields.io/badge/buy%20me%20a%20coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black" alt="buy me a coffee ☕" align="top"></a> to show your appreciation.
+
+⬇️ **[Download the installer](https://github.com/kreaton/KreatonCommander/releases)** · [How to install](#install)
 
 ![Kreaton Commander with two folders side by side, two files marked in the active left panel](images/screenshot.png)
 
@@ -27,7 +29,9 @@ Kreaton Commander shows two folders side by side, so copying and moving is one k
 
 Open the **[releases page](https://github.com/kreaton/KreatonCommander/releases)**, pick the newest release, and download and run **KreatonCommander-win-Setup.exe**. If your PC doesn't have the .NET 10 Desktop Runtime yet, the installer adds it.
 
-The installer isn't code-signed, so Windows may warn you about it. To continue, choose **More info → Run anyway**.
+The installer isn't code-signed and not many people have downloaded it yet, so expect warnings along the way.
+
+The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) shows each step, and also covers [other blockers](https://kreaton.github.io/WindowsApps/#blocked) such as Smart App Control, antivirus and work PCs.
 
 Each time the app starts, it checks for a newer version and downloads it in the background, then asks whether to install it. **Yes** restarts it with the new version, keeping your tabs and settings. With **No**, nothing is installed, and the version at the bottom right says **Update … ready – install** until you click it. To update right away, click the ⓘ button (or **Help → Check for updates**). While the app is in beta, it updates to newer pre-releases. To remove the app, use **Settings → Apps → Installed apps** in Windows.
 
