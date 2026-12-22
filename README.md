@@ -33,7 +33,7 @@ The installer isn't code-signed and not many people have downloaded it yet, so e
 
 The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) shows each step, and also covers [other blockers](https://kreaton.github.io/WindowsApps/#blocked) such as Smart App Control, antivirus and work PCs.
 
-Each time the app starts, it checks for a newer version and downloads it in the background, then asks whether to install it. **Yes** restarts it with the new version, keeping your tabs and settings. With **No**, nothing is installed, and the version at the bottom right says **Update … ready – install** until you click it. To update right away, click the ⓘ button (or **Help → Check for updates**). While the app is in beta, it updates to newer pre-releases. To remove the app, use **Settings → Apps → Installed apps** in Windows.
+**You only need to install it once: the app updates itself.** Each time the app starts, it checks for a newer version and downloads it in the background, then asks whether to install it. **Yes** restarts it with the new version, keeping your tabs and settings. With **No**, nothing is installed, and the version at the bottom right says **Update … ready – install** until you click it. To update right away, click the ⓘ button (or **Help → Check for updates**). While the app is in beta, it updates to newer pre-releases. To remove the app, use **Settings → Apps → Installed apps** in Windows.
 
 New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20to%20Kreaton%20Commander.pdf)** (PDF booklet) takes you from the first start to advanced use.
 
