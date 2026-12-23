@@ -8,8 +8,8 @@ _Last reviewed: 2026-11-30. Versions are the ones resolved in this repository at
 
 | Library | Version | Licence | Source | Modified |
 |---|---|---|---|---|
-| Markdig (renders Markdown in the F3 viewer) | 1.6.0 | BSD-2-Clause | [NuGet](https://www.nuget.org/packages/Markdig/1.6.0) · [source](https://github.com/xoofx/markdig) | No |
-| Microsoft.Web.WebView2 (shows the rendered Markdown) | 1.0.4370.26 | BSD-3-Clause-style (Microsoft WebView2 SDK licence) | [NuGet](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26) · [source](https://aka.ms/webview) | No |
+| Markdig (renders Markdown in the F3 viewer) | 1.8.0 | BSD-2-Clause | [NuGet](https://www.nuget.org/packages/Markdig/1.8.0) · [source](https://github.com/xoofx/markdig) | No |
+| Microsoft.Web.WebView2 (shows the rendered Markdown) | 1.0.4402.50 | BSD-3-Clause-style (Microsoft WebView2 SDK licence) | [NuGet](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4402.50) · [source](https://aka.ms/webview) | No |
 | Velopack | 1.3.39-g8d2844f | MIT | [NuGet](https://www.nuget.org/packages/Velopack/1.3.39-g8d2844f) · [source](https://github.com/velopack/velopack) | No |
 
 The libraries have no further (transitive) dependencies.
