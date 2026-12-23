@@ -48,7 +48,7 @@
 
             <Label Grid.Row="3" Content="Find _text:" Target="{Binding ElementName=FindTextBox}"/>
             <TextBox x:Name="FindTextBox" Grid.Row="3" Grid.Column="1" Padding="2" Margin="0,2"
-                     ToolTip="Only files that contain this text. Leave it empty to search by name only."/>
+                     ToolTip="Only files that contain this text. Leave it empty to search by name only. Cloud files that are only online are left out, so nothing is downloaded."/>
 
             <WrapPanel Grid.Row="4" Grid.Column="1" Margin="0,4">
                 <CheckBox x:Name="CaseCheck" Content="_Case sensitive"/>

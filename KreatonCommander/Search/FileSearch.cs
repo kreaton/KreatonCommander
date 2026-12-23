@@ -141,8 +141,13 @@ public sealed class FileSearch(SearchQuery query, Action<SearchResult> onFound, 
         return walk;
     }
 
+    /// <summary>
+    /// Finds files and folders by name; with a text to find, only files that contain it. Online-only cloud files are not
+    /// searched for text: opening one would download it.
+    /// </summary>
     private void FindNames(IReadOnlyList<string> folders)
     {
+        int cloudSkipped = 0;
         foreach (var folder in folders)
         {
             if (!Directory.Exists(folder)) continue;
@@ -181,6 +186,7 @@ public sealed class FileSearch(SearchQuery query, Action<SearchResult> onFound, 
                     new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = Environment.ProcessorCount },
                     r =>
                     {
+                        if (CloudFiles.IsOnlineOnly(r.FullPath)) { Interlocked.Increment(ref cloudSkipped); return; }
                         var hit = SearchInFile(r.FullPath, matcher, query.Encoding, query.SkipBinary, ct);
                         if (hit is { } h)
                             onFound(new SearchResult
@@ -191,7 +197,11 @@ public sealed class FileSearch(SearchQuery query, Action<SearchResult> onFound, 
                     });
             }
         }
+        if (cloudSkipped > 0) Summary = LeftOut(cloudSkipped);
     }
+
+    private static string LeftOut(int cloudFiles) =>
+        $". {cloudFiles:N0} online-only cloud {(cloudFiles == 1 ? "file" : "files")} left out";
 
     /// <summary>
     /// Finds folders with no files in them at any depth. A folder that holds only empty folders is empty too,
@@ -364,7 +374,7 @@ public sealed class FileSearch(SearchQuery query, Action<SearchResult> onFound, 
             }
         }
         Summary = $". {listed:N0} files in {number:N0} {(number == 1 ? "group" : "groups")} of identical files; deleting the extra copies frees {Fmt.Human(spare)}"
-                   + (cloudSkipped > 0 ? $". {cloudSkipped:N0} online-only cloud files left out" : "");
+                   + (cloudSkipped > 0 ? LeftOut(cloudSkipped) : "");
     }
 
     private static (int Line, string Preview)? SearchInFile(string path, Func<string, int> matcher,

@@ -28,6 +28,17 @@ public static class CloudFiles
     public static bool IsOnlineOnly(FileAttributes attributes) =>
         (attributes & (RecallOnOpen | RecallOnDataAccess)) != 0;
 
+    /// <summary>The same for a file by its path. Only looks at the attributes, so it downloads nothing itself.</summary>
+    public static bool IsOnlineOnly(string path)
+    {
+        try
+        {
+            using var exposed = ExposePlaceholders();
+            return IsOnlineOnly(File.GetAttributes(path));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     private const FileAttributes Pinned = (FileAttributes)0x80000, Unpinned = (FileAttributes)0x100000;
 
     /// <summary>
