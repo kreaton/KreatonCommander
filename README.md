@@ -41,7 +41,7 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 
 ### Files and folders
 
-- **Two panels with tabs:** Ctrl+T opens a tab, Ctrl+Shift+T closes it and Ctrl+Tab switches. Tabs are remembered between runs. The active panel's path bar is blue and says **Source**, the other one says **Target**, so you always see which way F5/F6 copy and move; Tab or a click anywhere in a panel, also on the empty space below the files, makes it the active one. When both panels show the same folder, both path bars turn red and say *(Same directory)*.
+- **Two panels with tabs:** Ctrl+T opens a tab, Ctrl+W closes it and Ctrl+Tab switches. Tabs are remembered between runs. The active panel's path bar is blue and says **Source**, the other one says **Target**, so you always see which way F5/F6 copy and move; Tab or a click anywhere in a panel, also on the empty space below the files, makes it the active one. When both panels show the same folder, both path bars turn red and say *(Same directory)*.
 - **Newest first:** folders open sorted by date, newest first, with subfolders before files. Click a column header to sort by it; click again to turn it around.
 - **Copy, move, delete, rename and new folder,** with progress and overwrite prompts. When a file already exists you can overwrite or skip it, do the same for all of them, or choose *Overwrite all older/same size*: from then on a file is replaced when it is older than the new one or the same size, and kept otherwise. *Rename* keeps both and copies the new file under a name you can edit (prefilled as `name - copy 01.ext`); *Rename all* does that for every clash. When a program has a file open, the message names it ("The file is locked by Microsoft Word (WINWORD.EXE). Close it and press Retry.") and offers *Retry*, *Skip* and *Cancel*; the program is found through the Windows Restart Manager. Copying into the same folder makes `name - copy 01.ext`.
 - **Cloud files** (OneDrive, iCloud, Dropbox and others that use the Windows cloud files API) have a small cloud at the left of the Size column: blue when the file is only online, red when it is downloaded on this PC, grey for a cloud folder. Showing them never downloads anything. Deleting works on files that are only online too, without downloading them first. Cloud files that can't go to the Recycle Bin (iCloud Drive allows none, and a file that is only online can't go there either) are listed, and you're asked whether to delete them permanently. Copying a file that is only online downloads it to read it, then makes it online-only again, so no downloaded copy is left behind; moving works from iCloud Drive too.
@@ -69,7 +69,7 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 
 ### Command line and settings
 
-- **Command line** at the bottom, run by PowerShell by default. The note to its right shows which program runs it; click it to change it. Its dropdown, or Up/Down, has the last 10 commands, and `cd path` changes the panel's folder. **Ctrl+L** puts the cursor in it and Esc goes back to the panel. Ctrl+Enter adds the names of the marked files (or the one under the cursor) and Ctrl+Shift+Enter their full paths. Ctrl+Shift+C (Files → Copy path to clipboard) puts those full paths on the clipboard as text instead, one per line. You can also drop files on it from a panel or Explorer, or copy files (Ctrl+C) and paste them into it, which adds their full paths.
+- **Command line** at the bottom, run by PowerShell by default. The note to its right shows which program runs it; click it to change it. Its dropdown, or Up/Down, has the last 10 commands, and `cd path` changes the panel's folder. **Ctrl+↓** puts the cursor in it and Esc goes back to the panel. Ctrl+Enter adds the names of the marked files (or the one under the cursor) and Ctrl+Shift+Enter their full paths. Ctrl+Shift+C (Files → Copy path to clipboard) puts those full paths on the clipboard as text instead, one per line. You can also drop files on it from a panel or Explorer, or copy files (Ctrl+C) and paste them into it, which adds their full paths.
 - **Settings** (Commands → Settings): the command-line program and its arguments, the F4 editor, hidden files, the file lists' font, size and line spacing (Segoe UI 9 pt by default, with a preview), and **Start with Windows**, which opens Kreaton Commander when you sign in. Uninstalling removes it again. A **hotkey** (Ctrl+Alt+K, or your own choice of Ctrl, Alt, Shift and Windows plus a letter or digit) starts Kreaton Commander, or brings it to the front if it's running. Settings says if another program or Windows already has the key. The key goes on the Start-menu shortcut, so Windows can start the app with it. A shortcut key can't include the Windows key, so a key with it only brings a running Kreaton Commander to the front.
 
 ## Keyboard shortcuts
@@ -77,7 +77,9 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 | Action | Shortcut |
 | --- | --- |
 | Switch panel | Tab |
-| Open / parent folder | Enter / Backspace |
+| Open / parent folder | Enter / Backspace or Alt+↑ |
+| Back / forward through the last folders | Alt+← / Alt+→ |
+| Edit the path of the active panel | Ctrl+L or Alt+D |
 | Open with Windows | Shift+Enter |
 | View / edit | F3 / F4 |
 | Copy / move to the other panel | F5 / F6 |
@@ -85,18 +87,19 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 | Multi-rename (replace text in the marked names) | Ctrl+M |
 | New folder | F7 |
 | Pack into a .zip / .gz | Alt+F5 |
-| Delete (Recycle Bin) / delete permanently | Del / Shift+Del |
+| Delete (Recycle Bin) / delete permanently | Del or F8 / Shift+Del |
 | Compare the left and right file | Ctrl+Alt+C |
 | Mark / mark all / unmark all | Insert or Space / Ctrl+A / Ctrl+Shift+A |
 | Mark or unmark by pattern / invert | Num + / Num − / Num * |
-| New tab / close tab / next tab | Ctrl+T / Ctrl+Shift+T / Ctrl+Tab |
+| New tab / close tab / next tab | Ctrl+T / Ctrl+W / Ctrl+Tab |
 | Filter the panel by name (Esc clears) | Ctrl+F |
 | Most used folders | Ctrl+D |
 | Choose a folder for the active panel | Ctrl+O |
 | Search | Alt+F7 |
-| Change drive in the source panel (type the letter, Enter) | Alt+D |
+| Change drive in the source panel (type the letter, Enter) | Alt+↓ |
 | Drive list left / right | Alt+F1 / Alt+F2 |
-| Swap panels / Target = Source / Source = Target | Ctrl+U / Ctrl+P / Ctrl+Shift+P |
+| Swap panels | Ctrl+U |
+| Open the left folder in the right panel / the right folder in the left panel | Ctrl+→ / Ctrl+← |
 | Synchronize (make the target panel a copy of the source) | Ctrl+Shift+S |
 | Compare folders (list the differences, change nothing) | Ctrl+Shift+F |
 | Open the folder in Explorer / terminal here | Ctrl+E / Ctrl+Alt+T |
@@ -104,7 +107,7 @@ New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20t
 | Share this folder on the network | Ctrl+Shift+H |
 | Show hidden files / refresh | Ctrl+H / Ctrl+R |
 | Properties | Alt+Enter |
-| Go to the command line | Ctrl+L |
+| Go to the command line | Ctrl+↓ |
 | File name / full path to the command line | Ctrl+Enter / Ctrl+Shift+Enter |
 | Copy the full path to the clipboard as text | Ctrl+Shift+C |
 | Find a command, run it or put it on a button | F12 |

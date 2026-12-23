@@ -284,12 +284,13 @@ public partial class MainWindow : Window
             (Key.F7, ModifierKeys.Alt) => "Search",
             (Key.F5, ModifierKeys.Alt) => "Pack",
             (Key.Delete, none) when !inText => "Delete",
+            (Key.F8, none) => "Delete",
             (Key.Delete, ModifierKeys.Shift) when !inText => "DeletePermanent",
             (Key.Tab, none) when !inText => "SwitchPanel",
             (Key.Tab, ModifierKeys.Control) => "NextTab",
             (Key.Tab, ctrlShift) => "PrevTab",
             (Key.T, ModifierKeys.Control) => "NewTab",
-            (Key.T, ctrlShift) => "CloseTab",
+            (Key.W, ModifierKeys.Control) => "CloseTab",
             (Key.D, ModifierKeys.Control) => "Hotlist",
             (Key.O, ModifierKeys.Control) => "BrowseFolder",
             (Key.F, ModifierKeys.Control) => "Filter",
@@ -301,23 +302,26 @@ public partial class MainWindow : Window
             (Key.N, ctrlShift) => "NetConnect",
             (Key.D, ctrlShift) => "NetDisconnect",
             (Key.H, ctrlShift) => "NetShare",
-            (Key.D, ModifierKeys.Alt) => "DriveActive",
+            (Key.Down, ModifierKeys.Alt) when !inText => "DriveActive",
+            (Key.Up, ModifierKeys.Alt) when !inText => "ParentFolder",
             (Key.F1, ModifierKeys.Alt) => "DriveLeft",
             (Key.F2, ModifierKeys.Alt) => "DriveRight",
             (Key.R, ModifierKeys.Control) => "Refresh",
-            (Key.Left, ModifierKeys.Control) when !inText => "HistoryBack",
-            (Key.Right, ModifierKeys.Control) when !inText => "HistoryForward",
+            (Key.Left, ModifierKeys.Alt) when !inText => "HistoryBack",
+            (Key.Right, ModifierKeys.Alt) when !inText => "HistoryForward",
             (Key.H, ModifierKeys.Control) => "ToggleHidden",
             (Key.U, ModifierKeys.Control) => "Swap",
-            (Key.P, ModifierKeys.Control) => "SameFolder",
-            (Key.P, ctrlShift) => "SourceToTarget",
+            (Key.Right, ModifierKeys.Control) when !inText => "LeftToRight",
+            (Key.Left, ModifierKeys.Control) when !inText => "RightToLeft",
             (Key.F, ctrlShift) => "CompareFolders",
             (Key.C, ModifierKeys.Control) when !inText => "ClipCopy",
             (Key.X, ModifierKeys.Control) when !inText => "ClipCut",
             (Key.V, ModifierKeys.Control) when !inText => "ClipPaste",
             (Key.Enter, ModifierKeys.Control) when !inText => "NameToCmd",
             (Key.Enter, ctrlShift) when !inText => "PathToCmd",
-            (Key.L, ModifierKeys.Control) => "FocusCmd",
+            (Key.Down, ModifierKeys.Control) when !inText => "FocusCmd",
+            (Key.L, ModifierKeys.Control) => "FocusPath",
+            (Key.D, ModifierKeys.Alt) => "FocusPath",
             (Key.Enter, ModifierKeys.Alt) when !inText => "Properties",
             _ => null
         };
@@ -366,8 +370,8 @@ public partial class MainWindow : Window
             case "HistoryForward": await _active.GoHistoryAsync(1); break;
             case "ToggleHidden": await SetShowHiddenAsync(!_settings.ShowHidden); break;
             case "Swap": await SwapAsync(); break;
-            case "SameFolder": await Other.NavigateAsync(_active.CurrentPath, _active.CurrentItem?.Name, focus: false); break;
-            case "SourceToTarget": await _active.NavigateAsync(Other.CurrentPath, Other.CurrentItem?.Name, focus: true); break;
+            case "LeftToRight": await RightPanel.NavigateAsync(LeftPanel.CurrentPath, LeftPanel.CurrentItem?.Name, focus: _active == RightPanel); break;
+            case "RightToLeft": await LeftPanel.NavigateAsync(RightPanel.CurrentPath, RightPanel.CurrentItem?.Name, focus: _active == LeftPanel); break;
             case "ClipCopy": ClipboardSet(cut: false); break;
             case "ClipCut": ClipboardSet(cut: true); break;
             case "ClipPaste": await PasteAsync(); break;
@@ -375,6 +379,8 @@ public partial class MainWindow : Window
             case "NameToCmd": NameToCommandLine(fullPath: false); break;
             case "PathToCmd": NameToCommandLine(fullPath: true); break;
             case "FocusCmd": FocusCommandLine(); break;
+            case "FocusPath": _active.FocusPath(); break;
+            case "ParentFolder": _active.GoUp(); break;
             case "Properties":
                 if (_active.CurrentItem is { IsArchiveEntry: false } it) Native.ShowProperties(it.FullPath);
                 break;
@@ -1053,7 +1059,7 @@ public partial class MainWindow : Window
 
     private TextBox? CmdTextBox => CmdBox.Template?.FindName("PART_EditableTextBox", CmdBox) as TextBox;
 
-    /// <summary>Ctrl+L: the cursor to the end of the command line.</summary>
+    /// <summary>Ctrl+Down: the cursor to the end of the command line.</summary>
     private void FocusCommandLine()
     {
         CmdBox.Focus();

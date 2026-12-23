@@ -28,7 +28,7 @@ public sealed class PanelTab : INotifyPropertyChanged
 
     public string? SelectedName { get; set; }
 
-    /// <summary>The last folders browsed in this tab, oldest first, for back/forward (Ctrl+Left/Right).</summary>
+    /// <summary>The last folders browsed in this tab, oldest first, for back/forward (Alt+Left/Right).</summary>
     public List<string> History { get; } = [];
     public int HistoryIndex { get; set; } = -1;
     public const int HistorySize = 5;
@@ -759,6 +759,13 @@ public partial class FilePanel : UserControl
         {
             MessageBox.Show(Window.GetWindow(this), ex.Message, "Open", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    /// <summary>Ctrl+L / Alt+D: edit the path, selected so typing replaces it.</summary>
+    public void FocusPath()
+    {
+        PathBox.Focus();
+        PathBox.SelectAll();
     }
 
     private void PathBox_KeyDown(object sender, KeyEventArgs e)

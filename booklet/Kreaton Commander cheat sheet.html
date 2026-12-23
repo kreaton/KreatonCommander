@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kreaton Commander – keyboard cheat sheet</title>
+<style>
+@page { size: A4 landscape; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #DFE2EA; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { width: 297mm; height: 209.5mm; margin: 6mm auto; padding: 7mm 8mm 5mm; background: #fff; color: #1F2430;
+       font: 7.9pt/1.2 "Segoe UI", system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden; }
+header { display: flex; align-items: baseline; gap: 5mm; border-bottom: .6mm solid #F2B21B; padding-bottom: 1.4mm; }
+h1 { font-size: 15pt; font-weight: 600; color: #2B3A9E; }
+header p { color: #5B6475; }
+.fk { display: grid; grid-template-columns: repeat(9, 1fr); gap: 1.6mm; margin: 2.4mm 0; }
+.fk div { border: .25mm solid #C9CED8; border-top: .9mm solid #2B3A9E; border-radius: 1mm; padding: 1mm 1.5mm; min-height: 14.5mm; }
+.fk h3 { font-size: 10pt; line-height: 1.15; color: #2B3A9E; }
+.fk p { font-size: 7.4pt; white-space: nowrap; }
+.fk em { font-style: normal; font-weight: 600; color: #5B6475; }
+main { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; min-height: 0; }
+.col { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+h2 { font-size: 8.4pt; font-weight: 600; color: #fff; padding: .5mm 1.6mm; border-radius: .8mm; }
+.nav h2 { background: #2B3A9E; } .file h2 { background: #1D6B58; } .tool h2 { background: #8A4B14; } .win h2 { background: #4B5263; }
+dl { display: grid; grid-template-columns: max-content 1fr; }
+dt, dd { padding: .42mm 0; border-bottom: .15mm solid #E3E6EE; min-height: 5.05mm; display: flex; align-items: center; white-space: nowrap; }
+dt { padding-right: 2mm; } dd { justify-content: flex-start; }
+dd.note { grid-column: 1 / -1; white-space: normal; color: #5B6475; font-size: 7.2pt; }
+kbd { font: 600 7pt/3.1mm "Segoe UI", sans-serif; border: .2mm solid #AEB5C3; border-bottom-width: .45mm; border-radius: .7mm; padding: 0 .9mm; background: #F7F8FB; }
+.c { display: inline-flex; align-items: center; }
+b { font-weight: 400; color: #5B6475; margin: 0 .25mm; } s { text-decoration: none; color: #5B6475; margin: 0 .7mm; } i { color: #1F2430; }
+footer { margin-top: 1.8mm; color: #5B6475; font-size: 7.2pt; }
+@media print { html { background: #fff; } body { margin: 0; } }
+</style></head>
+<body>
+<header><h1>Kreaton Commander</h1><p>Keyboard cheat sheet. Source = the active panel, target = the other one.</p></header>
+<div class="fk">
+<div><h3>F1</h3><p>Shortcut list</p><p><em>Alt</em> Drive list, left</p></div>
+<div><h3>F2</h3><p>Rename</p><p><em>Alt</em> Drive list, right</p></div>
+<div><h3>F3</h3><p>View</p></div>
+<div><h3>F4</h3><p>Edit</p><p><em>Alt</em> Exit</p></div>
+<div><h3>F5</h3><p>Copy to other panel</p><p><em>Alt</em> Pack to .zip / .gz</p></div>
+<div><h3>F6</h3><p>Move to other panel</p><p><em>Shift</em> Rename</p></div>
+<div><h3>F7</h3><p>New folder</p><p><em>Alt</em> Find files</p></div>
+<div><h3>F8</h3><p>Delete</p></div>
+<div><h3>F12</h3><p>Command list</p></div>
+</div>
+<main>
+<div class="col">
+<section class="nav"><h2>Move around</h2><dl>
+<dt><span class="c"><kbd>Tab</kbd></span></dt><dd>Switch to the other panel</dd>
+<dt><span class="c"><kbd>Enter</kbd></span></dt><dd>Open folder, zip or file</dd>
+<dt><span class="c"><kbd>Shift</kbd><b>+</b><kbd>Enter</kbd></span></dt><dd>Open with Windows</dd>
+<dt><span class="c"><kbd>Backspace</kbd></span><s>/</s><span class="c"><kbd>Alt</kbd><b>+</b><kbd>↑</kbd></span></dt><dd>Parent folder (or Ctrl+PgUp)</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>PgDn</kbd></span></dt><dd>Open item under cursor</dd>
+<dt><span class="c"><kbd>Alt</kbd><b>+</b><kbd>←</kbd></span><s>/</s><span class="c"><kbd>Alt</kbd><b>+</b><kbd>→</kbd></span></dt><dd>Folder back / forward</dd>
+<dt><span class="c"><kbd>Home</kbd></span><s>/</s><span class="c"><kbd>End</kbd></span></dt><dd>First / last item</dd>
+<dt><i>type letters</i></dt><dd>Jump to that name</dd>
+<dt><span class="c"><kbd>Alt</kbd><b>+</b><kbd>↓</kbd></span></dt><dd>Drive list, active panel</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>L</kbd></span><s>/</s><span class="c"><kbd>Alt</kbd><b>+</b><kbd>D</kbd></span></dt><dd>Edit the path</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>D</kbd></span></dt><dd>Most used folders</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>O</kbd></span></dt><dd>Choose a folder to open</dd>
+</dl></section>
+<section class="nav"><h2>Tabs</h2><dl>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>T</kbd></span></dt><dd>New tab</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>W</kbd></span></dt><dd>Close tab</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>Tab</kbd></span></dt><dd>Next tab</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>Shift</kbd><b>+</b><kbd>Tab</kbd></span></dt><dd>Previous tab</dd>
+<dt><i>middle-click</i></dt><dd>Close that tab</dd>
+</dl></section>
+<section class="nav"><h2>Panels and view</h2><dl>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>R</kbd></span></dt><dd>Refresh</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>H</kbd></span></dt><dd>Show hidden / system files</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>U</kbd></span></dt><dd>Swap panels</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>→</kbd></span></dt><dd>Left folder to right panel</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>←</kbd></span></dt><dd>Right folder to left panel</dd>
+</dl></section>
+<section class="nav"><h2>Filter</h2><dl>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>F</kbd></span></dt><dd>Filter names in this panel</dd>
+<dt><span class="c"><kbd>Enter</kbd></span><s>/</s><span class="c"><kbd>↓</kbd></span><s>/</s><span class="c"><kbd>Tab</kbd></span></dt><dd>To the list, keep filter</dd>
+<dt><span class="c"><kbd>Esc</kbd></span></dt><dd>Clear the filter</dd>
+</dl></section>
+</div>
+<div class="col">
+<section class="file"><h2>Mark files</h2><dl>
+<dt><span class="c"><kbd>Insert</kbd></span></dt><dd>Mark and move down</dd>
+<dt><span class="c"><kbd>Space</kbd></span></dt><dd>Mark; folder: get size</dd>
+<dt><span class="c"><kbd>Shift</kbd><b>+</b><kbd>↑</kbd></span><s>/</s><span class="c"><kbd>Shift</kbd><b>+</b><kbd>↓</kbd></span></dt><dd>Mark while moving</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>Click</kbd></span></dt><dd>Mark with the mouse</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>A</kbd></span></dt><dd>Mark all</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>Shift</kbd><b>+</b><kbd>A</kbd></span></dt><dd>Unmark all</dd>
+<dt><span class="c"><kbd>Num +</kbd></span><s>/</s><span class="c"><kbd>Num -</kbd></span></dt><dd>Mark / unmark by pattern</dd>
+<dt><span class="c"><kbd>Num *</kbd></span></dt><dd>Invert marks</dd>
+</dl></section>
+<section class="file"><h2>Work with files</h2><dl>
+<dt><span class="c"><kbd>Del</kbd></span><s>/</s><span class="c"><kbd>F8</kbd></span></dt><dd>Delete to Recycle Bin</dd>
+<dt><span class="c"><kbd>Shift</kbd><b>+</b><kbd>Del</kbd></span></dt><dd>Delete permanently</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>M</kbd></span></dt><dd>Multi-rename marked files</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>C</kbd></span><s>/</s><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>X</kbd></span></dt><dd>Copy / cut to clipboard</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>V</kbd></span></dt><dd>Paste</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>Shift</kbd><b>+</b><kbd>C</kbd></span></dt><dd>Copy full path as text</dd>
+<dt><span class="c"><kbd>Alt</kbd><b>+</b><kbd>Enter</kbd></span></dt><dd>Properties</dd>
+<dt><span class="c"><kbd>Menu</kbd></span><s>/</s><i>right-click</i></dt><dd>Windows context menu</dd>
+</dl></section>
+<section class="file"><h2>Compare and sync</h2><dl>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>Alt</kbd><b>+</b><kbd>C</kbd></span></dt><dd>Compare left and right file</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>Shift</kbd><b>+</b><kbd>F</kbd></span></dt><dd>Compare folders</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>Shift</kbd><b>+</b><kbd>S</kbd></span></dt><dd>Synchronize source to target</dd>
+</dl></section>
+<section class="file"><h2>Drag and drop</h2><dl>
+<dt><i>drag</i></dt><dd>Between panels: copy</dd>
+<dt><span class="c"><kbd>Shift</kbd><b>+</b><i>drag</i></span></dt><dd>Between panels: move</dd>
+<dt><i>drop</i></dt><dd>From Explorer: open folder</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><i>drop</i></span></dt><dd>From Explorer: copy here</dd>
+<dt><span class="c"><kbd>Shift</kbd><b>+</b><i>drop</i></span></dt><dd>From Explorer: move here</dd>
+</dl></section>
+</div>
+<div class="col">
+<section class="tool"><h2>Command line and tools</h2><dl>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>↓</kbd></span></dt><dd>Go to the command line</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>Enter</kbd></span></dt><dd>File name to command line</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>Shift</kbd><b>+</b><kbd>Enter</kbd></span></dt><dd>Full path to command line</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>V</kbd></span></dt><dd>In it: paste copied files’ paths</dd>
+<dt><span class="c"><kbd>Esc</kbd></span></dt><dd>Clear it, back to the panel</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>Alt</kbd><b>+</b><kbd>T</kbd></span></dt><dd>Terminal in this folder</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>E</kbd></span></dt><dd>Open folder in Explorer</dd>
+<dt><span class="c"><kbd>Alt</kbd><b>+</b><kbd>1 – 8</kbd></span></dt><dd>Bottom button 1 to 8</dd>
+</dl></section>
+<section class="tool"><h2>Network</h2><dl>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>Shift</kbd><b>+</b><kbd>N</kbd></span></dt><dd>Connect network drive</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>Shift</kbd><b>+</b><kbd>D</kbd></span></dt><dd>Disconnect network drive</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>Shift</kbd><b>+</b><kbd>H</kbd></span></dt><dd>Share this folder</dd>
+</dl></section>
+<section class="tool"><h2>Menus</h2><dl>
+<dt><span class="c"><kbd>Alt</kbd><b>+</b><kbd>F</kbd></span><s>/</s><span class="c"><kbd>Alt</kbd><b>+</b><kbd>M</kbd></span></dt><dd>Files / Mark</dd>
+<dt><span class="c"><kbd>Alt</kbd><b>+</b><kbd>T</kbd></span><s>/</s><span class="c"><kbd>Alt</kbd><b>+</b><kbd>C</kbd></span></dt><dd>Tabs / Commands</dd>
+<dt><span class="c"><kbd>Alt</kbd><b>+</b><kbd>N</kbd></span><s>/</s><span class="c"><kbd>Alt</kbd><b>+</b><kbd>H</kbd></span></dt><dd>Network / Help</dd>
+</dl></section>
+<section class="tool"><h2>Global hotkey</h2><dl>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>Alt</kbd><b>+</b><kbd>K</kbd></span></dt><dd>Start app or bring to front</dd>
+<dd class="note">Off until you turn it on in Commands → Settings, where you can also pick another key.</dd>
+</dl></section>
+<section class="win"><h2>Command list (F12)</h2><dl>
+<dt><span class="c"><kbd>↑</kbd></span><s>/</s><span class="c"><kbd>↓</kbd></span><s>/</s><span class="c"><kbd>PgUp</kbd></span><s>/</s><span class="c"><kbd>PgDn</kbd></span></dt><dd>Move in the list</dd>
+<dt><span class="c"><kbd>Enter</kbd></span></dt><dd>Run the command</dd>
+<dt><span class="c"><kbd>Alt</kbd><b>+</b><kbd>1 – 8</kbd></span></dt><dd>Put it on button 1 to 8</dd>
+<dt><span class="c"><kbd>Esc</kbd></span><s>/</s><span class="c"><kbd>F12</kbd></span></dt><dd>Close</dd>
+</dl></section>
+<section class="win"><h2>File exists / file in use</h2><dl>
+<dt><span class="c"><kbd>Enter</kbd></span></dt><dd>Overwrite / Retry</dd>
+<dt><span class="c"><kbd>Alt</kbd><b>+</b><kbd>A</kbd></span></dt><dd>Overwrite all</dd>
+<dt><span class="c"><kbd>Alt</kbd><b>+</b><kbd>R</kbd></span><s>/</s><span class="c"><kbd>Alt</kbd><b>+</b><kbd>L</kbd></span></dt><dd>Rename / rename all</dd>
+<dt><span class="c"><kbd>Alt</kbd><b>+</b><kbd>S</kbd></span><s>/</s><span class="c"><kbd>Alt</kbd><b>+</b><kbd>K</kbd></span></dt><dd>Skip / skip all</dd>
+</dl></section>
+</div>
+<div class="col">
+<section class="win"><h2>Viewer (F3)</h2><dl>
+<dt><span class="c"><kbd>1</kbd></span><s>/</s><span class="c"><kbd>2</kbd></span><s>/</s><span class="c"><kbd>3</kbd></span><s>/</s><span class="c"><kbd>4</kbd></span></dt><dd>Text / Markdown / hex / img</dd>
+<dt><span class="c"><kbd>W</kbd></span></dt><dd>Word wrap</dd>
+<dt><span class="c"><kbd>N</kbd></span><s>/</s><span class="c"><kbd>P</kbd></span></dt><dd>Next / previous file</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>F</kbd></span></dt><dd>Find</dd>
+<dt><span class="c"><kbd>F3</kbd></span></dt><dd>Find next</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>+</kbd></span><s>/</s><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>-</kbd></span></dt><dd>Larger / smaller font</dd>
+<dt><span class="c"><kbd>Esc</kbd></span></dt><dd>Close find bar, then viewer</dd>
+</dl></section>
+<section class="win"><h2>Find files (Alt+F7)</h2><dl>
+<dt><span class="c"><kbd>Alt</kbd><b>+</b><kbd>A</kbd></span></dt><dd>Advanced search on / off</dd>
+<dt><span class="c"><kbd>Enter</kbd></span></dt><dd>Go to the file and close</dd>
+<dt><span class="c"><kbd>F3</kbd></span></dt><dd>View</dd>
+<dt><span class="c"><kbd>F5</kbd></span><s>/</s><span class="c"><kbd>F6</kbd></span></dt><dd>Copy / move the results</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>M</kbd></span></dt><dd>Multi-rename the results</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>A</kbd></span></dt><dd>Select all</dd>
+<dt><span class="c"><kbd>Del</kbd></span><s>/</s><span class="c"><kbd>Shift</kbd><b>+</b><kbd>Del</kbd></span></dt><dd>Recycle Bin / permanently</dd>
+<dt><span class="c"><kbd>Esc</kbd></span></dt><dd>Stop the search, then close</dd>
+</dl></section>
+<section class="win"><h2>Most used folders (Ctrl+D)</h2><dl>
+<dt><span class="c"><kbd>1 – 9</kbd></span><s>/</s><span class="c"><kbd>0</kbd></span><s>/</s><span class="c"><kbd>A – F</kbd></span></dt><dd>Open folder 1 to 16</dd>
+<dt><span class="c"><kbd>Enter</kbd></span></dt><dd>Open the selected folder</dd>
+<dt><span class="c"><kbd>Space</kbd></span></dt><dd>Pin or unpin</dd>
+<dt><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>↑</kbd></span><s>/</s><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>↓</kbd></span></dt><dd>Move up / down (pins it)</dd>
+<dt><span class="c"><kbd>Del</kbd></span></dt><dd>Take off the list</dd>
+<dt><span class="c"><kbd>Esc</kbd></span><s>/</s><span class="c"><kbd>Ctrl</kbd><b>+</b><kbd>D</kbd></span></dt><dd>Close</dd>
+</dl></section>
+<section class="win"><h2>Compare files (Ctrl+Alt+C)</h2><dl>
+<dt><span class="c"><kbd>F8</kbd></span><s>/</s><span class="c"><kbd>Shift</kbd><b>+</b><kbd>F8</kbd></span></dt><dd>Next / previous difference</dd>
+<dt><span class="c"><kbd>Esc</kbd></span></dt><dd>Close</dd>
+</dl></section>
+</div>
+</main>
+<footer>Num = number pad. &nbsp; File keys such as Del, F2 and Ctrl+C need the cursor in the file list, not in a text box. &nbsp; Default bottom buttons 1–8: View, Edit, Copy, Move, New folder, Delete, Search, Exit.</footer>
+</body></html>

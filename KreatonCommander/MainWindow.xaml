@@ -169,13 +169,13 @@
                     <MenuItem Header="Pac_k into .zip / .gz..." InputGestureText="Alt+F5" Tag="Pack" Click="Cmd_Click"
                               ToolTip="Pack the marked files and folders (or the one under the cursor) into a zip file, or a single file into a .gz"/>
                     <MenuItem Header="_New folder..." InputGestureText="F7" Tag="NewFolder" Click="Cmd_Click"/>
-                    <MenuItem Header="_Delete" InputGestureText="Del" Tag="Delete" Click="Cmd_Click"/>
+                    <MenuItem Header="_Delete" InputGestureText="Del / F8" Tag="Delete" Click="Cmd_Click"/>
                     <MenuItem Header="Delete _permanently" InputGestureText="Shift+Del" Tag="DeletePermanent" Click="Cmd_Click"/>
                     <MenuItem Header="Remove empty _folders..." Tag="RemoveEmpty" Click="Cmd_Click"
                               ToolTip="Remove the folders with no files in them, inside the marked folders or the current folder. Asks first."/>
                     <Separator/>
                     <MenuItem Header="_Open folder..." InputGestureText="Ctrl+O" Tag="BrowseFolder" Click="Cmd_Click"/>
-                    <MenuItem Header="Chan_ge drive..." InputGestureText="Alt+D" Tag="DriveActive" Click="Cmd_Click"
+                    <MenuItem Header="Chan_ge drive..." InputGestureText="Alt+↓" Tag="DriveActive" Click="Cmd_Click"
                               ToolTip="Open the drive list of the source panel: type the drive letter, then Enter. Esc keeps the drive."/>
                     <MenuItem x:Name="ShowHiddenMenu" Header="Show h_idden/system files" InputGestureText="Ctrl+H"
                               IsCheckable="True" Tag="ToggleHidden" Click="Cmd_Click"/>
@@ -199,7 +199,7 @@
                 </MenuItem>
                 <MenuItem Header="_Tabs">
                     <MenuItem Header="_New tab" InputGestureText="Ctrl+T" Tag="NewTab" Click="Cmd_Click"/>
-                    <MenuItem Header="_Close tab" InputGestureText="Ctrl+Shift+T" Tag="CloseTab" Click="Cmd_Click"/>
+                    <MenuItem Header="_Close tab" InputGestureText="Ctrl+W" Tag="CloseTab" Click="Cmd_Click"/>
                     <MenuItem Header="Ne_xt tab" InputGestureText="Ctrl+Tab" Tag="NextTab" Click="Cmd_Click"/>
                     <MenuItem Header="_Previous tab" InputGestureText="Ctrl+Shift+Tab" Tag="PrevTab" Click="Cmd_Click"/>
                 </MenuItem>
@@ -210,10 +210,10 @@
                     <MenuItem Header="_Refresh" InputGestureText="Ctrl+R" Tag="Refresh" Click="Cmd_Click"/>
                     <Separator/>
                     <MenuItem Header="S_wap panels" InputGestureText="Ctrl+U" Tag="Swap" Click="Cmd_Click"/>
-                    <MenuItem Header="_Target = Source" InputGestureText="Ctrl+P" Tag="SameFolder" Click="Cmd_Click"
-                              ToolTip="Open the source panel's folder in the target panel"/>
-                    <MenuItem Header="Source = T_arget" InputGestureText="Ctrl+Shift+P" Tag="SourceToTarget" Click="Cmd_Click"
-                              ToolTip="Open the target panel's folder in the source panel"/>
+                    <MenuItem Header="Left folder _to right panel" InputGestureText="Ctrl+→" Tag="LeftToRight" Click="Cmd_Click"
+                              ToolTip="Open the left panel's folder in the right panel"/>
+                    <MenuItem Header="Right folder to left p_anel" InputGestureText="Ctrl+←" Tag="RightToLeft" Click="Cmd_Click"
+                              ToolTip="Open the right panel's folder in the left panel"/>
                     <Separator/>
                     <MenuItem Header="M_ulti-rename..." InputGestureText="Ctrl+M" Tag="MultiRename" Click="Cmd_Click"
                               ToolTip="Rename the marked files and folders at once by replacing text in their names, with a preview that checks for clashes"/>
@@ -227,7 +227,9 @@
                     <MenuItem Header="Open in _Explorer" InputGestureText="Ctrl+E" Tag="Explorer" Click="Cmd_Click"/>
                     <MenuItem Header="Ter_minal here" InputGestureText="Ctrl+Alt+T" Tag="Terminal" Click="Cmd_Click"/>
                     <Separator/>
-                    <MenuItem Header="Go to command _line" InputGestureText="Ctrl+L" Tag="FocusCmd" Click="Cmd_Click"
+                    <MenuItem Header="Go to pat_h" InputGestureText="Ctrl+L / Alt+D" Tag="FocusPath" Click="Cmd_Click"
+                              ToolTip="Edit the path at the top of the active panel: type a folder and press Enter. Esc goes back to the panel."/>
+                    <MenuItem Header="Go to command _line" InputGestureText="Ctrl+↓" Tag="FocusCmd" Click="Cmd_Click"
                               ToolTip="Put the cursor in the command line at the bottom. Esc goes back to the panel."/>
                     <MenuItem Header="File _name to command line" InputGestureText="Ctrl+Enter" Tag="NameToCmd" Click="Cmd_Click"
                               ToolTip="Add the names of the marked files (or the one under the cursor) to the command line"/>
@@ -292,7 +294,7 @@
             <TextBlock x:Name="CmdPathText" VerticalAlignment="Center" Margin="0,0,4,0" Foreground="#444"/>
             <ComboBox x:Name="CmdBox" IsEditable="True" IsTextSearchEnabled="False" PreviewKeyDown="CmdBox_KeyDown"
                       AllowDrop="True" PreviewDragEnter="CmdBox_DragOver" PreviewDragOver="CmdBox_DragOver" PreviewDrop="CmdBox_Drop"
-                      ToolTip="Command line: runs in the active folder with the shell shown on the right. 'cd path' changes folder. The list (or Up/Down) has the last 10 commands. Ctrl+L puts the cursor here. Ctrl+Enter adds the file name, Ctrl+Shift+Enter the full path; you can also drop files here or paste copied files (Ctrl+V)."/>
+                      ToolTip="Command line: runs in the active folder with the shell shown on the right. 'cd path' changes folder. The list (or Up/Down) has the last 10 commands. Ctrl+↓ puts the cursor here. Ctrl+Enter adds the file name, Ctrl+Shift+Enter the full path; you can also drop files here or paste copied files (Ctrl+V)."/>
         </DockPanel>
 
         <Grid Margin="2">
