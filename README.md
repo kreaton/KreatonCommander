@@ -143,7 +143,8 @@ The app is built with WPF on .NET 10. The Windows icons and right-click menu com
 | `Services/FileOperations` | Copy, move, delete and extract engine (background thread, progress, overwrite prompts) |
 | `Services/FileLocks` | Which program has a file open (Windows Restart Manager), for the "locked by" message |
 | `Services/EmptyFolders` | Finds empty folders and removes them, deepest first and only if still empty |
-| `Services/FolderSync`, `FileCompare` | Synchronize and Compare folders (compare, then execute) and the line diff / byte compare |
+| `Services/FolderSync`, `FileCompare` | Synchronize and Compare folders (the comparison; `FileOperations` carries it out) and the line diff / byte compare |
+| `Services/SafeFiles` | Shared rules that protect files: replace only by a finished file, never follow folder links |
 | `Services/Archive` | Zip browsing as virtual folders (`C:\x\pack.zip\docs`) |
 | `Services/Packer` | Pack into .zip / .gz (System.IO.Compression) |
 | `Services/ShellIcons`, `ShellContextMenu` | Windows shell icons and right-click menu (COM interop) |

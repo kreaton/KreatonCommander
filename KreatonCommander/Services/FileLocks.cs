@@ -18,8 +18,7 @@ public static class FileLocks
         {
             string[] files;
             if (Directory.Exists(path))
-                files = new DirectoryInfo(path)
-                    .EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 })
+                files = SafeFiles.FilesIn(path)
                     .Take(MaxFilesInFolder).Select(f => f.FullName).ToArray();
             else if (File.Exists(path))
                 files = [path];

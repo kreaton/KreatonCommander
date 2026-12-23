@@ -97,7 +97,7 @@ public static class EmptyFolders
 
     private static bool IsLink(string dir)
     {
-        try { return File.GetAttributes(dir).HasFlag(FileAttributes.ReparsePoint); }
+        try { return SafeFiles.IsLink(dir); }
         catch { return true; }
     }
 }

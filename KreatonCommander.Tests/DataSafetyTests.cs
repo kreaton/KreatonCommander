@@ -138,6 +138,32 @@ public sealed class DataSafetyTests : IDisposable
         Assert.True(new FileInfo(outside).IsReadOnly);
     }
 
+    [Fact]
+    public void Walking_a_folder_does_not_go_through_links()
+    {
+        File_("src/real/a.txt", "x");
+        Junction("src/link", "src/real");   // a.txt would be found twice, as a duplicate of itself
+
+        Assert.Equal([At("src/real/a.txt")], SafeFiles.FilesIn(At("src")).Select(f => f.FullName));
+        Assert.Single(SafeFiles.FilesIn(At("src/link")));   // the link itself was chosen: look in it
+    }
+
+    [Theory]
+    [InlineData("src/pick")]        // the link is inside the chosen folder
+    [InlineData("src/pick/link")]   // the link itself is chosen
+    public void Moving_search_results_into_one_folder_leaves_linked_files(string chosen)
+    {
+        var outside = File_("outside/a.txt", "x");
+        File_("src/pick/own.txt", "x");
+        Junction("src/pick/link", "outside");
+
+        var plan = SearchTransfer.Plan([new TransferItem(At(chosen), true, At("src"))], At("dst"),
+            new TransferOptions(KeepFolders: false, Move: true, SkipIdentical: false), [], null, default, out _);
+
+        Assert.DoesNotContain(plan, p => p.Src.EndsWith("a.txt"));
+        Assert.True(File.Exists(outside));
+    }
+
     // ------------------------------------------------------------------ sync
 
     [Theory]
@@ -155,7 +181,8 @@ public sealed class DataSafetyTests : IDisposable
 
         Assert.Contains(sync.Actions, a => a is { Kind: SyncKind.Unreadable, Relative: "sub" });
         Assert.Equal(["extra.txt"], sync.Changes.Select(a => a.Relative));   // the rest is still synced
-        sync.Execute(false, new Reports(), default);
+        var op = Operations();
+        op.Synchronize(sync, false, default);
         Assert.True(File.Exists(kept));
         Assert.True(File.Exists(At("dst/sub/b.txt")));
     }
@@ -182,9 +209,10 @@ public sealed class DataSafetyTests : IDisposable
         var sync = new FolderSync(At("src"), At("dst"));
 
         using (readable ? null : DenyListing("src/name")) sync.Compare(new Reports(), default);
-        sync.Execute(false, new Reports(), default);
+        var op = Operations();
+        op.Synchronize(sync, false, default);
 
-        Assert.Empty(sync.Errors);
+        Assert.Empty(op.Errors);
         Assert.Equal(readable, File.Exists(At("dst/name/a.txt")));
         Assert.Equal(!readable, File.Exists(At("dst/name")));
     }
@@ -199,7 +227,7 @@ public sealed class DataSafetyTests : IDisposable
         Assert.True(sync.HasChanges);
         Directory.Move(At("src"), At("unplugged"));
 
-        Assert.Throws<DirectoryNotFoundException>(() => sync.Execute(false, new Reports(), default));
+        Assert.Throws<DirectoryNotFoundException>(() => Operations().Synchronize(sync, false, default));
         Assert.Throws<DirectoryNotFoundException>(() => sync.Compare(new Reports(), default));
 
         Assert.True(File.Exists(extra));
@@ -215,12 +243,56 @@ public sealed class DataSafetyTests : IDisposable
         var sync = new FolderSync(At("src"), At("dst"));
 
         sync.Compare(new Reports(), default);
-        sync.Execute(false, new Reports(), default);
+        var op = Operations();
+        op.Synchronize(sync, false, default);
 
-        Assert.Empty(sync.Errors);
+        Assert.Empty(op.Errors);
         Assert.Equal("a", File.ReadAllText(At("dst/new/a.txt")));
         Assert.Equal("new b", File.ReadAllText(At("dst/b.txt")));
         Assert.False(Directory.Exists(At("dst/gone")));
+    }
+
+    [Fact]
+    public void Cancelled_sync_keeps_the_old_file()
+    {
+        File_("src/big.bin", new byte[Big]);
+        var dst = File_("dst/big.bin", "old version");
+        File.SetLastWriteTimeUtc(dst, DateTime.UtcNow.AddDays(-1));
+        var sync = new FolderSync(At("src"), At("dst"));
+        sync.Compare(new Reports(), default);
+        using var cts = new CancellationTokenSource();
+        // The target is locked at first; "Retry" comes with a cancel, so that arrives once the overwrite has begun
+        var locked = new FileStream(dst, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var op = new FileOperations(new Reports(), (_, _) => throw new InvalidOperationException("a sync doesn't ask"))
+            { AskLocked = (_, _) => { locked.Dispose(); cts.Cancel(); return LockedChoice.Retry; } };
+
+        Assert.ThrowsAny<OperationCanceledException>(() => op.Synchronize(sync, false, cts.Token));
+
+        Assert.Equal("old version", File.ReadAllText(dst));
+        Assert.Single(Directory.GetFiles(At("dst")));
+    }
+
+    [Fact]
+    public void Sync_replaces_read_only_files_and_reports_locked_ones()
+    {
+        foreach (var name in new[] { "locked.txt", "readonly.txt" })
+        {
+            File_("src/" + name, "new");
+            File.SetLastWriteTimeUtc(File_("dst/" + name, "old"), DateTime.UtcNow.AddDays(-1));
+        }
+        File.SetAttributes(At("dst/readonly.txt"), FileAttributes.ReadOnly);
+        var sync = new FolderSync(At("src"), At("dst"));
+        sync.Compare(new Reports(), default);
+        var asked = new List<string>();
+        var op = new FileOperations(new Reports(), (_, _) => throw new InvalidOperationException("a sync doesn't ask"))
+            { AskLocked = (path, _) => { asked.Add(path); return LockedChoice.Skip; } };
+
+        using (new FileStream(At("dst/locked.txt"), FileMode.Open, FileAccess.Read, FileShare.Read)) op.Synchronize(sync, false, default);
+
+        Assert.Equal("new", File.ReadAllText(At("dst/readonly.txt")));
+        Assert.Equal("old", File.ReadAllText(At("dst/locked.txt")));
+        Assert.Equal([At("dst/locked.txt")], asked);   // the same question as in a copy
+        Assert.Single(op.Errors);
     }
 
     // ------------------------------------------------------------------ helpers

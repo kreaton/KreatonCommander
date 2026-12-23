@@ -37,7 +37,7 @@ public sealed record SyncAction(SyncKind Kind, string Relative, bool IsDirectory
 /// <summary>
 /// Makes a target folder a copy of a source folder (with its subfolders, or only the files directly in it):
 /// copies new files, updates files that are older in the target, and deletes what is only in the target. <see cref="Compare"/> only looks;
-/// <see cref="Execute"/> changes the target. Folder links (junctions, symlinks) are never followed or deleted.
+/// <see cref="FileOperations.Synchronize"/> changes the target. Folder links (junctions, symlinks) are never followed or deleted.
 /// A folder that can't be read on either side is left alone with all that is in it: not seeing a file doesn't mean it is gone.
 /// </summary>
 public sealed class FolderSync
@@ -52,7 +52,6 @@ public sealed class FolderSync
     /// <summary>False: only the files directly in the folders; subfolders on both sides are left alone.</summary>
     public bool IncludeSubfolders { get; }
     public List<SyncAction> Actions { get; } = [];
-    public List<string> Errors { get; } = [];
 
     public FolderSync(string source, string target, bool includeSubfolders = true)
     {
@@ -158,8 +157,7 @@ public sealed class FolderSync
         int files = 0;
         try
         {
-            foreach (var file in ((DirectoryInfo)info).EnumerateFiles("*", new EnumerationOptions
-                     { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 }))
+            foreach (var file in SafeFiles.FilesIn(info.FullName))
             {
                 bytes += file.Length;
                 files++;
@@ -189,78 +187,14 @@ public sealed class FolderSync
         }
     }
 
+    /// <summary>Throws when the source folder can't be reached (any more).</summary>
+    public void RequireSource() => RequireFolder(Source);
+
     private static void RequireFolder(string root)
     {
         if (!Directory.Exists(root)) throw new DirectoryNotFoundException($"The folder can't be reached any more:\n{root}");
     }
 
     private static bool IsLink(FileSystemInfo e) =>
-        e is DirectoryInfo && e.Attributes.HasFlag(FileAttributes.ReparsePoint);
-
-    // ------------------------------------------------------------------ execute
-
-    /// <summary>
-    /// Carries out the plan: deletions first (frees space, and clears a file standing where a folder goes),
-    /// then new folders, copies and updates. Per-item problems are collected in <see cref="Errors"/>.
-    /// </summary>
-    public void Execute(bool toRecycleBin, IProgress<OpProgress> progress, CancellationToken ct)
-    {
-        Errors.Clear();
-        var steps = Actions.Where(a => a.Kind == SyncKind.Delete)
-            .Concat(Actions.Where(a => a.Kind is SyncKind.NewFolder or SyncKind.Copy or SyncKind.Update))
-            .ToList();
-        // Weigh each step by its bytes (deletes and folders count a little), so the bar moves evenly
-        double total = steps.Sum(Weight), done = 0;
-
-        foreach (var a in steps)
-        {
-            ct.ThrowIfCancellationRequested();
-            if (a.Kind == SyncKind.Delete) RequireFolder(Source);   // never delete to match a source that has gone
-            var src = Path.Combine(Source, a.Relative);
-            var dst = Path.Combine(Target, a.Relative);
-            progress.Report(new OpProgress($"{a.KindText}: {a.Relative}", total > 0 ? done / total : 0));
-            try
-            {
-                switch (a.Kind)
-                {
-                    case SyncKind.Delete:
-                        DeleteEntry(dst, a.IsDirectory, toRecycleBin);
-                        break;
-                    case SyncKind.NewFolder:
-                        Directory.CreateDirectory(dst);
-                        break;
-                    default:
-                        Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
-                        if (File.Exists(dst)) SafeFiles.ClearReadOnly(dst);
-                        using (CloudFiles.FreeAfterReading(src))   // an online-only source goes back to online-only
-                            SafeFiles.Replace(src, dst, temp => File.Copy(src, temp));   // keeps the source's last-write time
-                        CloudFiles.ClearPinMarks(dst);
-                        break;
-                }
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                Errors.Add($"{a.Relative}: {ex.Message}");
-            }
-            done += Weight(a);
-        }
-        progress.Report(new OpProgress("Done", 1));
-    }
-
-    private static double Weight(SyncAction a) => a.Kind is SyncKind.Copy or SyncKind.Update ? a.Bytes + 4096 : 4096;
-
-    private static void DeleteEntry(string path, bool isDirectory, bool toRecycleBin)
-    {
-        if (toRecycleBin)
-        {
-            // Windows would delete it for good without a word: report it instead
-            if (!isDirectory && CloudFiles.IsOnlineOnly(File.GetAttributes(path)))
-                throw new IOException("Cloud file that is only online: it can't go to the Recycle Bin. " +
-                                      "Untick the Recycle Bin to delete it permanently.");
-            RecycleBin.Send(path);   // errors become the sync's error list, no Windows dialog in between
-            return;
-        }
-        if (isDirectory) SafeFiles.DeleteFolder(path);
-        else SafeFiles.DeleteFile(path);
-    }
+        e is DirectoryInfo && SafeFiles.IsLink(e);
 }

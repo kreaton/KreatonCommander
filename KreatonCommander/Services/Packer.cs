@@ -76,7 +76,7 @@ public static class Packer
             if (e is DirectoryInfo d)
             {
                 // Links (junctions, symlinks) are not followed: they may point back up or out of the folder
-                if (d.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                if (SafeFiles.IsLink(d)) continue;
                 AddFolder(d.FullName, childName, entries, ct);
             }
             else entries.Add((e.FullName, childName, false, ((FileInfo)e).Length));

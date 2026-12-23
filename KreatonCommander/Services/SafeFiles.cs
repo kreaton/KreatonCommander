@@ -1,3 +1,5 @@
+using System.IO.Enumeration;
+
 namespace KreatonCommander.Services;
 
 /// <summary>
@@ -10,11 +12,31 @@ public static class SafeFiles
     /// A symbolic link or junction: a folder or file that is really somewhere else. Cloud files and folders are
     /// reparse points too, but they are not links.
     /// </summary>
-    public static bool IsLink(string path)
-    {
-        var attr = File.GetAttributes(path);
-        return (attr & FileAttributes.ReparsePoint) != 0 && CloudFiles.Of(path, attr) == CloudState.None;
-    }
+    public static bool IsLink(string path) => IsLink(path, File.GetAttributes(path));
+
+    public static bool IsLink(FileSystemInfo entry) => IsLink(entry.FullName, entry.Attributes);
+
+    private static bool IsLink(string path, FileAttributes attributes) =>
+        (attributes & FileAttributes.ReparsePoint) != 0 && CloudFiles.Of(path, attributes) == CloudState.None;
+
+    /// <summary>
+    /// For walking a folder tree: goes into subfolders but not through folder links. What is behind a link belongs to
+    /// another folder, and would be found twice when that folder is walked too.
+    /// </summary>
+    public static bool NotThroughLinks<T>(ref FileSystemEntry entry) =>
+        (entry.Attributes & FileAttributes.ReparsePoint) == 0 || !IsLink(entry.ToFullPath(), entry.Attributes);
+
+    /// <summary>
+    /// Every file in a folder and its subfolders, hidden ones too, without following folder links. Folders that can't be
+    /// read are left out. The folder itself may be a link: then it was chosen on purpose.
+    /// </summary>
+    public static IEnumerable<FileInfo> FilesIn(string folder, bool recurse = true) =>
+        new FileSystemEnumerable<FileInfo>(folder, (ref FileSystemEntry e) => (FileInfo)e.ToFileSystemInfo(),
+            new EnumerationOptions { RecurseSubdirectories = recurse, IgnoreInaccessible = true, AttributesToSkip = 0 })
+        {
+            ShouldIncludePredicate = (ref FileSystemEntry e) => !e.IsDirectory,
+            ShouldRecursePredicate = NotThroughLinks<FileInfo>,
+        };
 
     /// <summary>
     /// Creates or replaces <paramref name="dst"/>: <paramref name="write"/> writes a temporary file next to it, which

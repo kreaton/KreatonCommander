@@ -394,6 +394,7 @@ public partial class SearchWindow : Window
                     Modified = e.LastWriteTimeUtc.LocalDateTime
                 }, options)
             {
+                ShouldRecursePredicate = SafeFiles.NotThroughLinks<SearchResult>,   // as Everything does
                 ShouldIncludePredicate = (ref FileSystemEntry e) =>
                 {
                     ct.ThrowIfCancellationRequested();
@@ -496,8 +497,7 @@ public partial class SearchWindow : Window
 
         static bool IsLink(DirectoryInfo d)
         {
-            if ((d.Attributes & FileAttributes.ReparsePoint) == 0) return false;
-            try { return d.LinkTarget != null; }   // a symbolic link or junction; cloud folders have no target
+            try { return SafeFiles.IsLink(d); }
             catch { return true; }
         }
     }
@@ -527,6 +527,8 @@ public partial class SearchWindow : Window
                         Root = root, Size = e.Length, Modified = e.LastWriteTimeUtc.LocalDateTime
                     }, options)
                 {
+                    // Through a link the same file would be found twice and look like its own duplicate
+                    ShouldRecursePredicate = SafeFiles.NotThroughLinks<SearchResult>,
                     ShouldIncludePredicate = (ref FileSystemEntry e) =>
                     {
                         ct.ThrowIfCancellationRequested();

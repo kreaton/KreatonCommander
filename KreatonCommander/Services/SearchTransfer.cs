@@ -30,7 +30,7 @@ public static class SearchTransfer
         var folders = list.Where(i => i.IsDirectory).Select(i => Path.TrimEndingDirectorySeparator(i.Path) + "\\").ToList();
         list = list.Where(i => !folders.Any(f => i.Path.StartsWith(f, StringComparison.OrdinalIgnoreCase))).ToList();
 
-        if (!keepFolders || options.SkipIdentical) list = FilesOf(list, errors, ct);
+        if (!keepFolders || options.SkipIdentical) list = FilesOf(list, move, errors, ct);
 
         var known = options.SkipIdentical ? KnownContent(target, recurse: keepFolders, status, ct) : null;
 
@@ -70,16 +70,20 @@ public static class SearchTransfer
     }
 
     /// <summary>The items with every selected folder replaced by the files in it, at any depth (hidden ones too).</summary>
-    private static List<TransferItem> FilesOf(List<TransferItem> items, List<string> errors, CancellationToken ct)
+    private static List<TransferItem> FilesOf(List<TransferItem> items, bool move, List<string> errors, CancellationToken ct)
     {
-        var all = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 };
         var result = new List<TransferItem>();
         foreach (var item in items)
         {
             if (!item.IsDirectory) { result.Add(item); continue; }
             try
             {
-                foreach (var f in Directory.EnumerateFiles(item.Path, "*", all).Order(StringComparer.OrdinalIgnoreCase))
+                if (move && SafeFiles.IsLink(item.Path))   // moving would take the files away from the folder it points to
+                {
+                    errors.Add($"{item.Path}: not moved (junction / symbolic link)");
+                    continue;
+                }
+                foreach (var f in SafeFiles.FilesIn(item.Path).Select(f => f.FullName).Order(StringComparer.OrdinalIgnoreCase))
                 {
                     ct.ThrowIfCancellationRequested();
                     result.Add(new TransferItem(f, false, item.Root));
@@ -96,10 +100,9 @@ public static class SearchTransfer
         var index = new ContentIndex();
         if (!Directory.Exists(target)) return index;
         status?.Invoke($"Looking at the files in {target}");
-        var options = new EnumerationOptions { RecurseSubdirectories = recurse, IgnoreInaccessible = true, AttributesToSkip = 0 };
         using (CloudFiles.ExposePlaceholders())
         {
-            foreach (var f in new DirectoryInfo(target).EnumerateFiles("*", options))
+            foreach (var f in SafeFiles.FilesIn(target, recurse))
             {
                 ct.ThrowIfCancellationRequested();
                 if (!CloudFiles.IsOnlineOnly(f.Attributes)) index.Add(f.FullName, f.Length);

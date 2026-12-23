@@ -98,6 +98,7 @@ public partial class MainWindow : Window
             p.FilesDropped += OnFilesDropped;
         }
 
+        Application.Current.SessionEnding += OnSessionEnding;
         UpdateShellNote();
         LoadCommandHistory();
         Loaded += async (_, _) =>
@@ -741,41 +742,82 @@ public partial class MainWindow : Window
                == MessageBoxResult.Yes;
     }
 
-    private async Task RunWithProgressAsync(string title, Action<FileOperations, CancellationToken> work)
+    /// <summary>The progress windows of the file operations running now (Find Files can start one beside another).</summary>
+    private readonly List<ProgressDialog> _work = [];
+
+    private void BeginWork(ProgressDialog progress)
+    {
+        _work.Add(progress);
+        IsEnabled = false;
+        progress.Show();
+    }
+
+    private void EndWork(ProgressDialog progress)
+    {
+        _work.Remove(progress);
+        progress.Finish();
+        IsEnabled = _work.Count == 0;
+        Activate();
+    }
+
+    private enum WorkResult { Done, Cancelled, Failed }
+
+    /// <summary>
+    /// Runs a file operation in the background with a progress window. The main window is locked meanwhile and can't be
+    /// closed. An error that stops the operation is shown here; <paramref name="failed"/> goes before it.
+    /// </summary>
+    private async Task<WorkResult> RunWorkAsync(string title, Action<ProgressDialog, IProgress<OpProgress>> work, string failed = "")
     {
         var dlg = new ProgressDialog(title) { Owner = this };
-        var progress = new Progress<OpProgress>(dlg.Report);
-        var op = new FileOperations(progress,
-            (src, dst) => Dispatcher.Invoke(() => OverwriteDialog.Ask(dlg, src, dst)))
-        {
-            ConfirmPermanentCloudDelete = paths => Dispatcher.Invoke(() => AskPermanentCloudDelete(dlg, paths)),
-            AskLocked = (path, message) => Dispatcher.Invoke(() => LockedDialog.Ask(dlg, path, message)),
-        };
-        IsEnabled = false;
-        dlg.Show();
-        bool cancelled = false;
+        IProgress<OpProgress> progress = new Progress<OpProgress>(dlg.Report);   // made here, so reports come back to this thread
+        BeginWork(dlg);
+        string error;
         try
         {
-            await Task.Run(() => work(op, dlg.Token));
+            await Task.Run(() => work(dlg, progress));
+            return WorkResult.Done;
         }
-        catch (OperationCanceledException) { cancelled = true; }
-        catch (Exception ex) { Warn(ex.Message); }
-        finally
-        {
-            dlg.Finish();
-            IsEnabled = true;
-            Activate();
-        }
+        catch (OperationCanceledException) { return WorkResult.Cancelled; }
+        catch (Exception ex) { error = ex.Message; }
+        finally { EndWork(dlg); }
+        Warn(failed + error);
+        return WorkResult.Failed;
+    }
 
-        if (op.Errors.Count > 0)
+    /// <summary>True, with a message, while a file operation runs: closing or restarting now would cut it off halfway.</summary>
+    private bool WarnIfWorking(string action)
+    {
+        if (_work.Count == 0) return false;
+        Warn($"Kreaton Commander can't {action} now: \"{_work[^1].Title}\" is still running.\n\n" +
+             "Wait until it is done, or press Cancel in its window first.");
+        if (_work.Count > 0) _work[^1].Activate();
+        return true;
+    }
+
+    /// <summary>Copy, move, delete, extract or synchronize: with the questions they may ask, and their problems listed at the end.</summary>
+    private async Task RunWithProgressAsync(string title, Action<FileOperations, CancellationToken> work)
+    {
+        List<string> errors = [];
+        var result = await RunWorkAsync(title, (dlg, progress) =>
         {
-            var shown = string.Join("\n", op.Errors.Take(15));
-            if (op.Errors.Count > 15) shown += $"\n... and {op.Errors.Count - 15} more";
-            Warn($"{title} finished with {op.Errors.Count} problem(s):\n\n{shown}");
+            var op = new FileOperations(progress, (src, dst) => Dispatcher.Invoke(() => OverwriteDialog.Ask(dlg, src, dst)))
+            {
+                ConfirmPermanentCloudDelete = paths => Dispatcher.Invoke(() => AskPermanentCloudDelete(dlg, paths)),
+                AskLocked = (path, message) => Dispatcher.Invoke(() => LockedDialog.Ask(dlg, path, message)),
+            };
+            errors = op.Errors;
+            work(op, dlg.Token);
+        });
+
+        if (errors.Count > 0)
+        {
+            var shown = string.Join("\n", errors.Take(15));
+            if (errors.Count > 15) shown += $"\n... and {errors.Count - 15} more";
+            Warn($"{title} {(result == WorkResult.Done ? "finished" : "stopped")} with {errors.Count} problem(s):\n\n{shown}");
         }
-        else if (cancelled)
+        else if (result == WorkResult.Cancelled)
         {
-            Warn($"{title} was cancelled.");
+            Warn($"{title} was cancelled. What was done before that is kept.");
         }
     }
 
@@ -806,23 +848,8 @@ public partial class MainWindow : Window
         var sync = new FolderSync(check.Source, check.Target, subfolders);
 
         // 1. Compare
-        var compare = new ProgressDialog("Comparing folders") { Owner = this };
-        IsEnabled = false;
-        compare.Show();
-        try
-        {
-            // Created here, on the UI thread, so its reports come back to this thread
-            IProgress<OpProgress> report = new Progress<OpProgress>(compare.Report);
-            await Task.Run(() => sync.Compare(report, compare.Token));
-        }
-        catch (OperationCanceledException) { return; }
-        catch (Exception ex) { Warn($"Comparing failed: {ex.Message}"); return; }
-        finally
-        {
-            compare.Finish();
-            IsEnabled = true;
-            Activate();
-        }
+        if (await RunWorkAsync("Comparing folders", (dlg, progress) => sync.Compare(progress, dlg.Token), "Comparing failed: ")
+            != WorkResult.Done) return;
 
         if (compareOnly)
         {
@@ -856,34 +883,7 @@ public partial class MainWindow : Window
 
         // 3. Execute
         bool recycle = confirm.ToRecycleBin;
-        var run = new ProgressDialog("Synchronizing") { Owner = this };
-        IsEnabled = false;
-        run.Show();
-        bool cancelled = false;
-        try
-        {
-            IProgress<OpProgress> report = new Progress<OpProgress>(run.Report);
-            await Task.Run(() => sync.Execute(recycle, report, run.Token));
-        }
-        catch (OperationCanceledException) { cancelled = true; }
-        catch (Exception ex) { Warn($"Synchronizing failed: {ex.Message}"); }
-        finally
-        {
-            run.Finish();
-            IsEnabled = true;
-            Activate();
-        }
-
-        if (sync.Errors.Count > 0)
-        {
-            var shown = string.Join("\n", sync.Errors.Take(15));
-            if (sync.Errors.Count > 15) shown += $"\n... and {sync.Errors.Count - 15} more";
-            Warn($"Synchronizing finished with {sync.Errors.Count} problem(s):\n\n{shown}");
-        }
-        else if (cancelled)
-        {
-            Warn("Synchronizing was cancelled. The changes made before that are kept.");
-        }
+        await RunWithProgressAsync("Synchronizing", (op, ct) => op.Synchronize(sync, recycle, ct));
         await RefreshBothAsync();
     }
 
@@ -938,30 +938,13 @@ public partial class MainWindow : Window
         bool gzip = dialog.GZip;
         var level = dialog.Level;
 
-        var run = new ProgressDialog(gzip ? "Packing into .gz" : "Packing into .zip") { Owner = this };
-        IsEnabled = false;
-        run.Show();
-        bool ok = false;
-        try
+        var result = await RunWorkAsync(gzip ? "Packing into .gz" : "Packing into .zip", (dlg, progress) =>
         {
-            IProgress<OpProgress> report = new Progress<OpProgress>(run.Report);
-            await Task.Run(() =>
-            {
-                if (gzip) Packer.CreateGZip(items[0], target, level, report, run.Token);
-                else Packer.CreateZip(target, items, level, report, run.Token);
-            });
-            ok = true;
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception ex) { Warn($"Packing failed: {ex.Message}"); }
-        finally
-        {
-            run.Finish();
-            IsEnabled = true;
-            Activate();
-        }
+            if (gzip) Packer.CreateGZip(items[0], target, level, progress, dlg.Token);
+            else Packer.CreateZip(target, items, level, progress, dlg.Token);
+        }, "Packing failed: ");
 
-        if (ok)
+        if (result == WorkResult.Done)
         {
             _active.MarkAll(false);
             // Show the new archive: put the cursor on it in the panel that has its folder
@@ -1248,7 +1231,7 @@ public partial class MainWindow : Window
         VersionStatus.ToolTip = $"{BuildInfo.Display}\nVersion {version} is downloaded. Click to install it and restart.";
 
         // Ask once, when the window is up and no other dialog is open (otherwise the notice is enough)
-        if (_updateAsked || !IsLoaded || System.Windows.Interop.ComponentDispatcher.IsThreadModal) return;
+        if (_updateAsked || !IsLoaded || _work.Count > 0 || System.Windows.Interop.ComponentDispatcher.IsThreadModal) return;
         _updateAsked = true;
         ConfirmUpdate(version);
     }
@@ -1260,8 +1243,8 @@ public partial class MainWindow : Window
             "Install it now? The app restarts, and your tabs and settings are kept.\n\n" +
             "If you choose No, you can install it later by clicking the notice at the bottom right.",
             "Update ready", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (answer != MessageBoxResult.Yes) return;
-        Window_Closing(this, new CancelEventArgs()); // save tabs and window position first
+        if (answer != MessageBoxResult.Yes || WarnIfWorking("restart")) return;
+        SaveState();
         BackgroundUpdate.RestartNow();
     }
 
@@ -1287,7 +1270,8 @@ public partial class MainWindow : Window
             if (confirm != MessageBoxResult.Yes) return;
 
             await _updateManager.DownloadUpdatesAsync(newVersion);
-            Window_Closing(this, new CancelEventArgs()); // save tabs and window position first
+            if (WarnIfWorking("restart")) return;   // started while the update was downloading
+            SaveState();
             _updateManager.ApplyUpdatesAndRestart(newVersion);
         }
         catch (Exception ex)
@@ -1424,6 +1408,19 @@ public partial class MainWindow : Window
     }
 
     private void Window_Closing(object? sender, CancelEventArgs e)
+    {
+        if (WarnIfWorking("close")) e.Cancel = true;
+        else SaveState();
+    }
+
+    /// <summary>Windows is shutting down or signing out: hold it while files are being worked on. Windows then asks the user.</summary>
+    private void OnSessionEnding(object sender, SessionEndingCancelEventArgs e)
+    {
+        if (_work.Count > 0) e.Cancel = true;
+    }
+
+    /// <summary>Saves the tabs, the window position and the other settings.</summary>
+    private void SaveState()
     {
         _settings.LeftTabs = LeftPanel.TabPaths.ToList();
         _settings.RightTabs = RightPanel.TabPaths.ToList();

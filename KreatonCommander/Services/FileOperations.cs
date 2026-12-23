@@ -37,16 +37,9 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
 
     public List<string> Errors { get; } = [];
 
-    private static readonly EnumerationOptions AllEntries = new()
-    {
-        RecurseSubdirectories = true,
-        IgnoreInaccessible = true,
-        AttributesToSkip = 0
-    };
-
     public static long MeasureDirectory(string path)
     {
-        try { return new DirectoryInfo(path).EnumerateFiles("*", AllEntries).Sum(f => f.Length); }
+        try { return SafeFiles.FilesIn(path).Sum(f => f.Length); }
         catch { return 0; }
     }
 
@@ -188,7 +181,8 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
         catch (Exception ex) { Errors.Add($"{src}: {ex.Message}"); }
     }
 
-    private void CopyFile(string src, string dst, bool move, CancellationToken ct)
+    /// <param name="ask">False: replace an existing target without asking (a sync, which was confirmed as a whole).</param>
+    private void CopyFile(string src, string dst, bool move, CancellationToken ct, bool ask = true)
     {
         long length = 0;
         try
@@ -196,7 +190,11 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
             length = new FileInfo(src).Length;
             Report(src);
 
-            if (!ShouldWrite(src, ref dst))
+            if (!ask)
+            {
+                if (File.Exists(dst)) SafeFiles.ClearReadOnly(dst);
+            }
+            else if (!ShouldWrite(src, ref dst))
             {
                 _doneBytes += length;
                 return;
@@ -377,11 +375,22 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
 
     public void Delete(IReadOnlyList<string> paths, bool toRecycleBin, CancellationToken ct)
     {
-        _totalBytes = paths.Count;
+        _totalBytes = paths.Count * DeleteWeight;
+        DeleteItems(paths, toRecycleBin, null, ct);
+        Report("Done", true);
+    }
+
+    /// <summary>What deleting one item counts for in the progress bar, in bytes copied.</summary>
+    private const long DeleteWeight = 4096;
+
+    /// <param name="beforeEach">Called before each delete; what it throws stops the operation.</param>
+    private void DeleteItems(IReadOnlyList<string> paths, bool toRecycleBin, Action? beforeEach, CancellationToken ct)
+    {
         var notRecyclable = new List<string>();
         foreach (var path in paths)
         {
             ct.ThrowIfCancellationRequested();
+            beforeEach?.Invoke();
             Report(path, true);
             try
             {
@@ -400,7 +409,7 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
             {
                 Errors.Add($"{path}: {ex.Message}");
             }
-            _doneBytes++;
+            _doneBytes += DeleteWeight;
         }
 
         if (notRecyclable.Count > 0)
@@ -411,6 +420,7 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
                 foreach (var path in notRecyclable)
                 {
                     ct.ThrowIfCancellationRequested();
+                    beforeEach?.Invoke();
                     Report(path, true);
                     try { WithLockRetry([path], () => DeletePermanently(path, Directory.Exists(path))); }
                     catch (Exception ex) when (ex is not OperationCanceledException && !ct.IsCancellationRequested) { Errors.Add($"{path}: {ex.Message}"); }
@@ -421,6 +431,35 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
                 foreach (var path in notRecyclable)
                     Errors.Add($"{path}: cloud file, can't go to the Recycle Bin");
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ synchronize
+
+    /// <summary>
+    /// Carries out a compared <see cref="FolderSync"/>: deletions first (frees space, and clears a file standing where a
+    /// folder goes), then new folders, copies and updates. Replaces without asking: the user has confirmed the whole list.
+    /// </summary>
+    public void Synchronize(FolderSync sync, bool toRecycleBin, CancellationToken ct)
+    {
+        string Target(SyncAction a) => Path.Combine(sync.Target, a.Relative);
+        var deletes = sync.Changes.Where(a => a.Kind == SyncKind.Delete).Select(Target).ToList();
+        var writes = sync.Changes.Where(a => a.Kind != SyncKind.Delete).ToList();
+        _totalBytes = deletes.Count * DeleteWeight + writes.Sum(a => a.Bytes);
+
+        DeleteItems(deletes, toRecycleBin, sync.RequireSource, ct);   // never delete to match a source that has gone
+        foreach (var a in writes)
+        {
+            ct.ThrowIfCancellationRequested();
+            var dst = Target(a);
+            try { Directory.CreateDirectory(a.Kind == SyncKind.NewFolder ? dst : Path.GetDirectoryName(dst)!); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _doneBytes += a.Bytes;
+                Errors.Add($"{dst}: {ex.Message}");
+                continue;
+            }
+            if (a.Kind != SyncKind.NewFolder) CopyFile(Path.Combine(sync.Source, a.Relative), dst, move: false, ct, ask: false);
         }
         Report("Done", true);
     }
