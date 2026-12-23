@@ -1,4 +1,5 @@
 using System.Windows;
+using KreatonCommander.Help;
 using KreatonCommander.Services;
 
 namespace KreatonCommander.Dialogs;
@@ -57,6 +58,29 @@ public partial class MultiRenameWindow : Window
     private void Rule_Changed(object sender, RoutedEventArgs e)
     {
         if (IsLoaded) Update();
+    }
+
+    private RegexHelpWindow? _regexHelp;
+
+    /// <summary>The ? button: opens the regular expression help, or brings it to the front when it is open.</summary>
+    private void RegexHelp_Click(object sender, RoutedEventArgs e)
+    {
+        if (_regexHelp != null) { _regexHelp.Activate(); return; }
+        _regexHelp = new RegexHelpWindow(UseSample) { Owner = this };
+        _regexHelp.Closed += (_, _) => _regexHelp = null;
+        _regexHelp.Show();
+    }
+
+    private void UseSample(RegexSample sample)
+    {
+        RegexCheck.IsChecked = true;
+        CaseCheck.IsChecked = false;
+        ExtensionCheck.IsChecked = sample.IncludeExtension;
+        FindBox.Text = sample.Find;
+        ReplaceBox.Text = sample.Replace;
+        Activate();
+        ReplaceBox.Focus();
+        ReplaceBox.SelectAll();
     }
 
     /// <summary>Works out the new names and checks them; Rename is only possible without problems.</summary>

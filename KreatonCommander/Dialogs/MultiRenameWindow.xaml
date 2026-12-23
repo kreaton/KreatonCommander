@@ -35,8 +35,11 @@
 
             <WrapPanel Grid.Row="2" Grid.Column="1" Margin="0,6,0,0">
                 <CheckBox x:Name="CaseCheck" Content="_Case sensitive" Checked="Rule_Changed" Unchecked="Rule_Changed"/>
-                <CheckBox x:Name="RegexCheck" Content="Re_gular expression" Checked="Rule_Changed" Unchecked="Rule_Changed"
+                <CheckBox x:Name="RegexCheck" Content="Re_gular expression" Margin="0,0,5,0" Checked="Rule_Changed" Unchecked="Rule_Changed"
                           ToolTip="Find is a .NET regular expression; Replace can use $1, $2... for the groups"/>
+                <Button Content="?" Width="20" Height="20" Padding="0" Margin="0,0,16,0" VerticalAlignment="Center"
+                        Click="RegexHelp_Click" ToolTip="Help and samples for regular expressions"
+                        AutomationProperties.Name="Regular expression help"/>
                 <CheckBox x:Name="ExtensionCheck" Content="Include e_xtension" Checked="Rule_Changed" Unchecked="Rule_Changed"
                           ToolTip="Also replace in the extension (.jpg etc.). Off: only the part before the last dot of a file name changes."/>
             </WrapPanel>
