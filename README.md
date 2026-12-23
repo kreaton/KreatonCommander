@@ -136,8 +136,11 @@ The app is built with WPF on .NET 10. The Windows icons and right-click menu com
 
 | Folder | What's there |
 |---|---|
-| `MainWindow` | Menu, two panels, command line, F-key bar, all commands (`Execute(string)`), device-change hook, Check for updates |
-| `BackgroundUpdate` | Checks for and downloads updates at start, installs them when the app closes |
+| `MainWindow` | Two panels, title bar and button bar, what each command does (`RunAsync`), device-change hook |
+| `Commands/AppCommands` | The one list of commands: names, keys and menus. The menus, keys, F12 list, buttons and the keys in the help come from it |
+| `OperationRunner` | Runs copy, delete, compare, pack etc. in the background with a progress window; keeps the app from closing meanwhile |
+| `BackgroundUpdate`, `UpdatePrompts` | Checks for and downloads updates at start; asks before installing, and Check for updates |
+| `Controls/CommandLine`, `Services/CommandText` | The command line: the box, and its quoting, history and `cd` |
 | `Controls/FilePanel` | One panel: tabs, drive list, path bar, file grid, marking, filter, drag and drop, auto-refresh |
 | `Models/FileItem` | A row (file, folder, `..` or zip entry) |
 | `Services/FileOperations` | Copy, move, delete and extract engine (background thread, progress, overwrite prompts) |

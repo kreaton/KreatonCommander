@@ -1,6 +1,9 @@
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
+using KreatonCommander.Commands;
+using static KreatonCommander.Commands.AppCommands;
+using static KreatonCommander.Commands.CommandId;
 
 namespace KreatonCommander.Help;
 
@@ -11,6 +14,7 @@ public sealed record ShortcutGroup(string Title, string? Note, Shortcut[] Items)
 
 /// <summary>
 /// The keyboard shortcuts, kept in one place so the shortcuts window and the HTML page show the same list.
+/// The keys of the main window's commands come from the command table (Commands/AppCommands); the rest is written here.
 /// Keys are written like "Ctrl+Shift+A"; a '+' with a space before it ("Num +") is a key, not a joiner.
 /// </summary>
 public static partial class Shortcuts
@@ -22,19 +26,19 @@ public static partial class Shortcuts
     [
         new("Panels", null,
         [
-            S("Tab / Click", "Switch to the other panel (a click on the empty space below the files works too)"),
+            S($"{Keys(SwitchPanel)} / Click", "Switch to the other panel (a click on the empty space below the files works too)"),
             S("Enter", "Open folder, zip file or file"),
-            S("Backspace / Ctrl+PgUp / Alt+↑", "Parent folder"),
+            S($"Backspace / Ctrl+PgUp / {Keys(ParentFolder)}", "Parent folder"),
             S("Ctrl+PgDn", "Open folder under the cursor"),
-            S("Alt+← / Alt+→", "Back / forward through the last 5 folders browsed in this panel"),
+            S(Keys(HistoryBack, HistoryForward), "Back / forward through the last 5 folders browsed in this panel"),
             S("Shift+Enter", "Open with Windows (e.g. a zip in its own app)"),
             S("A–Z", "Jump to the next file starting with the letter (again: the one after)"),
-            S("Ctrl+F", "Filter: show only names containing the text (Esc clears)"),
-            S("Ctrl+L / Alt+D", "Edit the path: type a folder, then Enter (Esc goes back)"),
-            S("Alt+↓", "Drive list of the source panel: type the drive letter, then Enter (Esc keeps the drive)"),
-            S("Alt+F1 / Alt+F2", "Drive list, left / right panel (right-click a drive: properties)"),
+            S(Keys(Filter), "Filter: show only names containing the text (Esc clears)"),
+            S(Keys(FocusPath), "Edit the path: type a folder, then Enter (Esc goes back)"),
+            S(Keys(DriveActive), "Drive list of the source panel: type the drive letter, then Enter (Esc keeps the drive)"),
+            S(Keys(DriveLeft, DriveRight), "Drive list, left / right panel (right-click a drive: properties)"),
             S("Right-click / Menu key", "Windows right-click menu"),
-            S("Alt+Enter", "Properties"),
+            S(Keys(Properties), "Properties"),
         ]),
         new("Marking", null,
         [
@@ -42,15 +46,15 @@ public static partial class Shortcuts
             S("Shift+↑ / Shift+↓", "Mark while moving"),
             S("Space", "Mark (on a folder: calculate its size)"),
             S("Ctrl+Click", "Mark with the mouse"),
-            S("Ctrl+A / Ctrl+Shift+A", "Mark all / unmark all"),
-            S("Num + / Num -", "Mark / unmark by pattern"),
-            S("Num *", "Invert marks"),
+            S(Keys(MarkAll, UnmarkAll), "Mark all / unmark all"),
+            S(Keys(MarkPattern, UnmarkPattern), "Mark / unmark by pattern"),
+            S(Keys(InvertMarks), "Invert marks"),
         ]),
         new("Tabs", null,
         [
-            S("Ctrl+T", "New tab"),
-            S("Ctrl+W / Middle-click", "Close tab"),
-            S("Ctrl+Tab / Ctrl+Shift+Tab", "Next / previous tab"),
+            S(Keys(NewTab), "New tab"),
+            S($"{Keys(CloseTab)} / Middle-click", "Close tab"),
+            S(Keys(NextTab, PrevTab), "Next / previous tab"),
         ]),
     ];
 
@@ -59,19 +63,19 @@ public static partial class Shortcuts
         new("Files", "Copying into the same folder makes \"name - copy 01\". Zip files open like folders, read-only. " +
             "A cloud by the size: blue = only online, red = downloaded.",
         [
-            S("F3", "View"),
-            S("F4", "Edit"),
-            S("F5", "Copy to the other panel"),
-            S("F6", "Move to the other panel"),
-            S("F2 / Shift+F6", "Rename"),
-            S("Ctrl+M", "Multi-rename: replace text in the names of the marked files (also in Find results)"),
-            S("Ctrl+Alt+C", "Compare the left and right file, by line or by content"),
-            S("F7", "New folder"),
-            S("Alt+F5", "Pack into a .zip (or one file into a .gz)"),
-            S("Del / F8", "Delete to the Recycle Bin"),
-            S("Shift+Del", "Delete permanently"),
-            S("Ctrl+C / Ctrl+X / Ctrl+V", "Copy, cut, paste with the clipboard"),
-            S("Ctrl+Shift+C", "Copy the full path to the clipboard as text"),
+            S(Keys(View), "View"),
+            S(Keys(Edit), "Edit"),
+            S(Keys(Copy), "Copy to the other panel"),
+            S(Keys(Move), "Move to the other panel"),
+            S(Keys(Rename), "Rename"),
+            S(Keys(MultiRename), "Multi-rename: replace text in the names of the marked files (also in Find results)"),
+            S(Keys(CompareFiles), "Compare the left and right file, by line or by content"),
+            S(Keys(NewFolder), "New folder"),
+            S(Keys(Pack), "Pack into a .zip (or one file into a .gz)"),
+            S(Keys(Delete), "Delete to the Recycle Bin"),
+            S(Keys(DeletePermanent), "Delete permanently"),
+            S(Keys(ClipCopy, ClipCut, ClipPaste), "Copy, cut, paste with the clipboard"),
+            S(Keys(CopyPath), "Copy the full path to the clipboard as text"),
         ]),
         new("Drag and drop", "Drop on a folder row to copy or move into that folder.",
         [
@@ -83,29 +87,29 @@ public static partial class Shortcuts
         ]),
         new("Commands", "The command line runs in PowerShell by default; see Commands → Settings.",
         [
-            S("Ctrl+D", "Most used folders"),
-            S("Ctrl+O", "Choose a folder to open in this panel"),
-            S("Alt+F7", "Search names and text in files (Advanced: date, age, size, empty folders, duplicate files); names come from Everything when it runs"),
-            S("Ctrl+R", "Refresh"),
-            S("Ctrl+H", "Show hidden and system files"),
-            S("Ctrl+U", "Swap panels"),
-            S("Ctrl+Shift+S", "Synchronize: make the target panel a copy of the source (shows the changes first)"),
-            S("Ctrl+Shift+F", "Compare folders: list what differs between source and target, change nothing"),
-            S("Ctrl+→", "Left folder to right panel: the right panel opens the left panel's folder"),
-            S("Ctrl+←", "Right folder to left panel: the left panel opens the right panel's folder"),
-            S("Ctrl+E", "Open this folder in Explorer"),
-            S("Ctrl+Alt+T", "Terminal in this folder"),
-            S("Ctrl+↓", "Go to the command line (Esc goes back)"),
-            S("Ctrl+Enter / Ctrl+Shift+Enter", "File name / full path to the command line (also: drop files on it, or paste copied files)"),
-            S("F1", "This list"),
-            S("F12", "Find a menu command by key or name: run it, or put it on a button"),
+            S(Keys(Hotlist), "Most used folders"),
+            S(Keys(BrowseFolder), "Choose a folder to open in this panel"),
+            S(Keys(CommandId.Search), "Search names and text in files (Advanced: date, age, size, empty folders, duplicate files); names come from Everything when it runs"),
+            S(Keys(Refresh), "Refresh"),
+            S(Keys(ToggleHidden), "Show hidden and system files"),
+            S(Keys(Swap), "Swap panels"),
+            S(Keys(Sync), "Synchronize: make the target panel a copy of the source (shows the changes first)"),
+            S(Keys(CompareFolders), "Compare folders: list what differs between source and target, change nothing"),
+            S(Keys(LeftToRight), "Left folder to right panel: the right panel opens the left panel's folder"),
+            S(Keys(RightToLeft), "Right folder to left panel: the left panel opens the right panel's folder"),
+            S(Keys(Explorer), "Open this folder in Explorer"),
+            S(Keys(Terminal), "Terminal in this folder"),
+            S(Keys(FocusCmd), "Go to the command line (Esc goes back)"),
+            S(Keys(NameToCmd, PathToCmd), "File name / full path to the command line (also: drop files on it, or paste copied files)"),
+            S(Keys(CommandId.Help), "This list"),
+            S(Keys(CommandList), "Find a menu command by key or name: run it, or put it on a button"),
             S("Alt+1–8", "Click button 1 to 8 at the bottom"),
         ]),
         new("Network", null,
         [
-            S("Ctrl+Shift+N", "Connect (map) a network drive"),
-            S("Ctrl+Shift+D", "Disconnect a network drive"),
-            S("Ctrl+Shift+H", "Share this folder on the network"),
+            S(Keys(NetConnect), "Connect (map) a network drive"),
+            S(Keys(NetDisconnect), "Disconnect a network drive"),
+            S(Keys(NetShare), "Share this folder on the network"),
         ]),
         new("Most used folders (Ctrl+D)", "Drag a folder to a new place to pin it there; click its pin to unpin. Unpinned folders are cleared each time the app starts.",
         [

@@ -6,6 +6,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <!-- A command without an action in MainWindow.RunAsync must not build -->
+    <WarningsAsErrors>$(WarningsAsErrors);CS8509</WarningsAsErrors>
     <ApplicationIcon>Assets\KreatonCommander.ico</ApplicationIcon>
     <Product>Kreaton Commander</Product>
     <AssemblyTitle>Kreaton Commander</AssemblyTitle>

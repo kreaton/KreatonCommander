@@ -1,7 +1,6 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -9,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using KreatonCommander.Commands;
 using KreatonCommander.Controls;
 using KreatonCommander.Dialogs;
 using KreatonCommander.Models;
@@ -16,8 +16,6 @@ using KreatonCommander.Search;
 using KreatonCommander.Services;
 using KreatonCommander.Viewer;
 using KreatonCommander.Help;
-using Velopack;
-using Velopack.Sources;
 
 namespace KreatonCommander;
 
@@ -31,27 +29,25 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _driveTimer;
     private FilePanel _active;
     private SearchWindow? _search;
-    private readonly List<MenuCommand> _commands;
-    private readonly string[] _buttons;
+    private readonly CommandId[] _buttons;
+    private MenuItem? _showHiddenMenu;
 
-    // Pre-release builds (0.0.1-beta) follow GitHub pre-releases; stable builds only stable releases.
-    private readonly UpdateManager _updateManager =
-        new(new GithubSource(BuildInfo.RepoUrl, accessToken: null, prerelease: BuildInfo.IsPreRelease));
+    private readonly OperationRunner _operations;
+    private readonly UpdatePrompts _updates;
 
     public MainWindow()
     {
         InitializeComponent();
+        _operations = new OperationRunner(this);
+        _updates = new UpdatePrompts(this, VersionStatus, _operations, SaveState);
         _settings = AppSettings.Load();
         _active = LeftPanel;
 
         // Most used folders start each run afresh; only the pinned ones are kept
         Hotlist.ClearUnpinned(_settings);
 
-        _commands = MenuCommand.FromMenu(MainMenu);
-        _buttons = new string[8];
-        for (int i = 0; i < _buttons.Length; i++)
-            _buttons[i] = _settings.Buttons is { } saved && i < saved.Length && _commands.Any(c => c.Tag == saved[i])
-                ? saved[i] : AppSettings.DefaultButtons[i];
+        BuildMenu();
+        _buttons = AppCommands.DefaultButtons.Select((id, i) => AppCommands.FromSetting(_settings.Buttons?.ElementAtOrDefault(i)) ?? id).ToArray();
         UpdateButtons();
 
         Width = _settings.Width;
@@ -79,10 +75,8 @@ public partial class MainWindow : Window
         Title = "Kreaton Commander v" + BuildInfo.Version;
         TitleIcon.Source = IconFrame(20);
         SourceInitialized += (_, _) => TitleIcon.Source = IconFrame(20 * VisualTreeHelper.GetDpi(this).DpiScaleX);
-        VersionStatus.Text = "v" + BuildInfo.Version;
-        VersionStatus.ToolTip = BuildInfo.Display;
-        BackgroundUpdate.UpdateReady += v => Dispatcher.BeginInvoke(() => ShowUpdateReady(v));
-        ShowHiddenMenu.IsChecked = _settings.ShowHidden;
+        _updates.Start();
+        _showHiddenMenu!.IsChecked = _settings.ShowHidden;
         foreach (var p in new[] { LeftPanel, RightPanel })
         {
             p.ShowHidden = _settings.ShowHidden;
@@ -99,8 +93,10 @@ public partial class MainWindow : Window
         }
 
         Application.Current.SessionEnding += OnSessionEnding;
-        UpdateShellNote();
-        LoadCommandHistory();
+        CommandLine.Use(_settings);
+        CommandLine.CommandEntered += (_, text) => RunTypedCommand(text);
+        CommandLine.Left += (_, _) => _active.FocusList();
+        CommandLine.SettingsRequested += (_, _) => Execute(CommandId.Settings);
         Loaded += async (_, _) =>
         {
             StartEverythingWatch();
@@ -108,7 +104,7 @@ public partial class MainWindow : Window
             await RightPanel.InitTabsAsync(StartTabs(_settings.RightTabs, _settings.RightPath), _settings.RightActiveTab);
             SetActive(LeftPanel);
             LeftPanel.FocusList();
-            if (BackgroundUpdate.ReadyVersion is string ready) ShowUpdateReady(ready);
+            _updates.WindowLoaded();
         };
     }
 
@@ -164,7 +160,7 @@ public partial class MainWindow : Window
 
     private void UpdateCmdPath()
     {
-        CmdPathText.Text = _active.RealFolder + ">";
+        CommandLine.Folder = _active.RealFolder;
         UpdateFolderWidget();
     }
 
@@ -267,140 +263,111 @@ public partial class MainWindow : Window
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var mods = Keyboard.Modifiers;
         bool inText = Keyboard.FocusedElement is TextBox;
-        const ModifierKeys none = ModifierKeys.None;
-        const ModifierKeys ctrlShift = ModifierKeys.Control | ModifierKeys.Shift;
 
-        string? cmd = (key, mods) switch
-        {
-            (Key.F1, none) => "Help",
-            (Key.F12, none) => "CommandList",
-            (Key.F3, none) => "View",
-            (Key.F4, none) => "Edit",
-            (Key.F5, none) => "Copy",
-            (Key.F6, none) => "Move",
-            (Key.F2, none) when !inText => "Rename",
-            (Key.F6, ModifierKeys.Shift) when !inText => "Rename",
-            (Key.M, ModifierKeys.Control) when !inText => "MultiRename",
-            (Key.F7, none) => "NewFolder",
-            (Key.F7, ModifierKeys.Alt) => "Search",
-            (Key.F5, ModifierKeys.Alt) => "Pack",
-            (Key.Delete, none) when !inText => "Delete",
-            (Key.F8, none) => "Delete",
-            (Key.Delete, ModifierKeys.Shift) when !inText => "DeletePermanent",
-            (Key.Tab, none) when !inText => "SwitchPanel",
-            (Key.Tab, ModifierKeys.Control) => "NextTab",
-            (Key.Tab, ctrlShift) => "PrevTab",
-            (Key.T, ModifierKeys.Control) => "NewTab",
-            (Key.W, ModifierKeys.Control) => "CloseTab",
-            (Key.D, ModifierKeys.Control) => "Hotlist",
-            (Key.O, ModifierKeys.Control) => "BrowseFolder",
-            (Key.F, ModifierKeys.Control) => "Filter",
-            (Key.S, ctrlShift) => "Sync",
-            (Key.C, ctrlShift) when !inText => "CopyPath",
-            (Key.C, ModifierKeys.Control | ModifierKeys.Alt) when !inText => "CompareFiles",
-            (Key.E, ModifierKeys.Control) => "Explorer",
-            (Key.T, ModifierKeys.Control | ModifierKeys.Alt) => "Terminal",
-            (Key.N, ctrlShift) => "NetConnect",
-            (Key.D, ctrlShift) => "NetDisconnect",
-            (Key.H, ctrlShift) => "NetShare",
-            (Key.Down, ModifierKeys.Alt) when !inText => "DriveActive",
-            (Key.Up, ModifierKeys.Alt) when !inText => "ParentFolder",
-            (Key.F1, ModifierKeys.Alt) => "DriveLeft",
-            (Key.F2, ModifierKeys.Alt) => "DriveRight",
-            (Key.R, ModifierKeys.Control) => "Refresh",
-            (Key.Left, ModifierKeys.Alt) when !inText => "HistoryBack",
-            (Key.Right, ModifierKeys.Alt) when !inText => "HistoryForward",
-            (Key.H, ModifierKeys.Control) => "ToggleHidden",
-            (Key.U, ModifierKeys.Control) => "Swap",
-            (Key.Right, ModifierKeys.Control) when !inText => "LeftToRight",
-            (Key.Left, ModifierKeys.Control) when !inText => "RightToLeft",
-            (Key.F, ctrlShift) => "CompareFolders",
-            (Key.C, ModifierKeys.Control) when !inText => "ClipCopy",
-            (Key.X, ModifierKeys.Control) when !inText => "ClipCut",
-            (Key.V, ModifierKeys.Control) when !inText => "ClipPaste",
-            (Key.Enter, ModifierKeys.Control) when !inText => "NameToCmd",
-            (Key.Enter, ctrlShift) when !inText => "PathToCmd",
-            (Key.Down, ModifierKeys.Control) when !inText => "FocusCmd",
-            (Key.L, ModifierKeys.Control) => "FocusPath",
-            (Key.D, ModifierKeys.Alt) => "FocusPath",
-            (Key.Enter, ModifierKeys.Alt) when !inText => "Properties",
-            _ => null
-        };
+        var cmd = AppCommands.ForKey(key, mods, inText);
         // Alt+1 to Alt+8 click the buttons at the bottom
         if (cmd == null && mods == ModifierKeys.Alt && CommandListWindow.SlotFor(key) is int slot)
             cmd = _buttons[slot];
-        if (cmd == null) return;
+        if (cmd is not { } id) return;
         e.Handled = true;
-        Execute(cmd);
+        Execute(id);
     }
 
-    private void Cmd_Click(object sender, RoutedEventArgs e) => Execute((string)((FrameworkElement)sender).Tag);
+    private void Cmd_Click(object sender, RoutedEventArgs e) => Execute((CommandId)((FrameworkElement)sender).Tag);
 
-    private async void Execute(string cmd)
+    private async void Execute(CommandId id) => await RunAsync(id);
+
+    /// <summary>What each command does. A command missing here is a build error (CS8509).</summary>
+    private Task RunAsync(CommandId id)
     {
-        switch (cmd)
+        static Task Do(Action action) { action(); return Task.CompletedTask; }
+
+#pragma warning disable CS8524 // a number that isn't a command: can't happen
+        return id switch
         {
-            case "View": ViewCurrent(); break;
-            case "Edit": EditCurrent(); break;
-            case "Copy": await CopyMoveAsync(move: false); break;
-            case "Pack": await PackAsync(); break;
-            case "Move": await CopyMoveAsync(move: true); break;
-            case "Rename": await RenameAsync(); break;
-            case "MultiRename": await MultiRenameAsync(); break;
-            case "NewFolder": await NewFolderAsync(); break;
-            case "Delete": await DeleteAsync(permanent: false); break;
-            case "DeletePermanent": await DeleteAsync(permanent: true); break;
-            case "RemoveEmpty": await RemoveEmptyFoldersAsync(); break;
-            case "Search": OpenSearch(); break;
-            case "SwitchPanel": Other.FocusList(); break;
-            case "NewTab": _active.NewTab(); break;
-            case "CloseTab": _active.CloseTab(); break;
-            case "NextTab": _active.NextTab(1); break;
-            case "PrevTab": _active.NextTab(-1); break;
-            case "Hotlist": ShowHotlist(); break;
-            case "BrowseFolder": await _active.BrowseFolderAsync(); break;
-            case "Filter": _active.ShowFilter(); break;
-            case "Sync": await SyncPanelsAsync(compareOnly: false); break;
-            case "CompareFolders": await SyncPanelsAsync(compareOnly: true); break;
-            case "CompareFiles": CompareFiles(); break;
-            case "DriveActive": _active.OpenDriveList(); break;
-            case "DriveLeft": LeftPanel.OpenDriveList(); break;
-            case "DriveRight": RightPanel.OpenDriveList(); break;
-            case "Refresh": await _active.RefreshAsync(focus: true); break;
-            case "HistoryBack": await _active.GoHistoryAsync(-1); break;
-            case "HistoryForward": await _active.GoHistoryAsync(1); break;
-            case "ToggleHidden": await SetShowHiddenAsync(!_settings.ShowHidden); break;
-            case "Swap": await SwapAsync(); break;
-            case "LeftToRight": await RightPanel.NavigateAsync(LeftPanel.CurrentPath, LeftPanel.CurrentItem?.Name, focus: _active == RightPanel); break;
-            case "RightToLeft": await LeftPanel.NavigateAsync(RightPanel.CurrentPath, RightPanel.CurrentItem?.Name, focus: _active == LeftPanel); break;
-            case "ClipCopy": ClipboardSet(cut: false); break;
-            case "ClipCut": ClipboardSet(cut: true); break;
-            case "ClipPaste": await PasteAsync(); break;
-            case "CopyPath": CopyPathToClipboard(); break;
-            case "NameToCmd": NameToCommandLine(fullPath: false); break;
-            case "PathToCmd": NameToCommandLine(fullPath: true); break;
-            case "FocusCmd": FocusCommandLine(); break;
-            case "FocusPath": _active.FocusPath(); break;
-            case "ParentFolder": _active.GoUp(); break;
-            case "Properties":
-                if (_active.CurrentItem is { IsArchiveEntry: false } it) Native.ShowProperties(it.FullPath);
-                break;
-            case "MarkAll": _active.MarkAll(true); break;
-            case "UnmarkAll": _active.MarkAll(false); break;
-            case "MarkPattern": _active.MarkByPattern(true); break;
-            case "UnmarkPattern": _active.MarkByPattern(false); break;
-            case "InvertMarks": _active.InvertMarks(); break;
-            case "Explorer": Start("explorer.exe", $"\"{_active.RealFolder}\""); break;
-            case "Terminal": Start(_settings.CommandShell, "", _active.RealFolder); break;
-            case "Settings": await EditSettingsAsync(); break;
-            case "NetConnect": await NetworkDialogAsync(connect: true); break;
-            case "NetDisconnect": await NetworkDialogAsync(connect: false); break;
-            case "NetShare": ShareFolder(); break;
-            case "Help": ShowShortcuts(); break;
-            case "CommandList": ShowCommandList(); break;
-            case "About": ShowAbout(); break;
-            case "Update": await CheckForUpdatesAsync(this); break;
-            case "Exit": Close(); break;
+            CommandId.View => Do(ViewCurrent),
+            CommandId.Edit => Do(EditCurrent),
+            CommandId.Copy => CopyMoveAsync(move: false),
+            CommandId.Pack => PackAsync(),
+            CommandId.Move => CopyMoveAsync(move: true),
+            CommandId.Rename => RenameAsync(),
+            CommandId.MultiRename => MultiRenameAsync(),
+            CommandId.NewFolder => NewFolderAsync(),
+            CommandId.Delete => DeleteAsync(permanent: false),
+            CommandId.DeletePermanent => DeleteAsync(permanent: true),
+            CommandId.RemoveEmpty => RemoveEmptyFoldersAsync(),
+            CommandId.Search => Do(OpenSearch),
+            CommandId.SwitchPanel => Do(Other.FocusList),
+            CommandId.NewTab => Do(_active.NewTab),
+            CommandId.CloseTab => Do(_active.CloseTab),
+            CommandId.NextTab => Do(() => _active.NextTab(1)),
+            CommandId.PrevTab => Do(() => _active.NextTab(-1)),
+            CommandId.Hotlist => Do(ShowHotlist),
+            CommandId.BrowseFolder => _active.BrowseFolderAsync(),
+            CommandId.Filter => Do(_active.ShowFilter),
+            CommandId.Sync => SyncPanelsAsync(compareOnly: false),
+            CommandId.CompareFolders => SyncPanelsAsync(compareOnly: true),
+            CommandId.CompareFiles => Do(CompareFiles),
+            CommandId.DriveActive => Do(_active.OpenDriveList),
+            CommandId.DriveLeft => Do(LeftPanel.OpenDriveList),
+            CommandId.DriveRight => Do(RightPanel.OpenDriveList),
+            CommandId.Refresh => _active.RefreshAsync(focus: true),
+            CommandId.HistoryBack => _active.GoHistoryAsync(-1),
+            CommandId.HistoryForward => _active.GoHistoryAsync(1),
+            CommandId.ToggleHidden => SetShowHiddenAsync(!_settings.ShowHidden),
+            CommandId.Swap => SwapAsync(),
+            CommandId.LeftToRight => RightPanel.NavigateAsync(LeftPanel.CurrentPath, LeftPanel.CurrentItem?.Name, focus: _active == RightPanel),
+            CommandId.RightToLeft => LeftPanel.NavigateAsync(RightPanel.CurrentPath, RightPanel.CurrentItem?.Name, focus: _active == LeftPanel),
+            CommandId.ClipCopy => Do(() => ClipboardSet(cut: false)),
+            CommandId.ClipCut => Do(() => ClipboardSet(cut: true)),
+            CommandId.ClipPaste => PasteAsync(),
+            CommandId.CopyPath => Do(CopyPathToClipboard),
+            CommandId.NameToCmd => Do(() => NameToCommandLine(fullPath: false)),
+            CommandId.PathToCmd => Do(() => NameToCommandLine(fullPath: true)),
+            CommandId.FocusCmd => Do(CommandLine.FocusInput),
+            CommandId.FocusPath => Do(_active.FocusPath),
+            CommandId.ParentFolder => Do(_active.GoUp),
+            CommandId.Properties => Do(ShowProperties),
+            CommandId.MarkAll => Do(() => _active.MarkAll(true)),
+            CommandId.UnmarkAll => Do(() => _active.MarkAll(false)),
+            CommandId.MarkPattern => Do(() => _active.MarkByPattern(true)),
+            CommandId.UnmarkPattern => Do(() => _active.MarkByPattern(false)),
+            CommandId.InvertMarks => Do(_active.InvertMarks),
+            CommandId.Explorer => Do(() => Start("explorer.exe", $"\"{_active.RealFolder}\"")),
+            CommandId.Terminal => Do(() => Start(_settings.CommandShell, "", _active.RealFolder)),
+            CommandId.Settings => EditSettingsAsync(),
+            CommandId.NetConnect => NetworkDialogAsync(connect: true),
+            CommandId.NetDisconnect => NetworkDialogAsync(connect: false),
+            CommandId.NetShare => Do(ShareFolder),
+            CommandId.Help => Do(ShowShortcuts),
+            CommandId.CommandList => Do(ShowCommandList),
+            CommandId.About => Do(ShowAbout),
+            CommandId.Update => _updates.CheckAsync(this),
+            CommandId.Exit => Do(Close),
+        };
+#pragma warning restore CS8524
+    }
+
+    private void ShowProperties()
+    {
+        if (_active.CurrentItem is { IsArchiveEntry: false } it) Native.ShowProperties(it.FullPath);
+    }
+
+    /// <summary>Fills the menus in the title bar from the command table.</summary>
+    private void BuildMenu()
+    {
+        foreach (var menu in AppCommands.Menus)
+        {
+            var top = new MenuItem { Header = menu.Header };
+            foreach (var c in menu.Items)
+            {
+                if (c == null) { top.Items.Add(new Separator()); continue; }
+                var item = new MenuItem { Header = c.Header, InputGestureText = c.Keys, Tag = c.Id, IsCheckable = c.Checkable, ToolTip = c.Tip };
+                item.Click += Cmd_Click;
+                top.Items.Add(item);
+                if (c.Id == CommandId.ToggleHidden) _showHiddenMenu = item;
+            }
+            MainMenu.Items.Add(top);
         }
     }
 
@@ -543,12 +510,12 @@ public partial class MainWindow : Window
             var archive = _active.ArchiveFile!;
             var inner = _active.ArchiveInner;
             var entries = items.Select(i => i.EntryName!).ToList();
-            await RunWithProgressAsync("Extracting", (op, ct) => op.ExtractFromArchive(archive, entries, inner, fullTarget, ct));
+            await _operations.RunFilesAsync("Extracting", (op, ct) => op.ExtractFromArchive(archive, entries, inner, fullTarget, ct));
         }
         else
         {
             var sources = items.Select(i => i.FullPath).ToList();
-            await RunWithProgressAsync(move ? "Moving" : "Copying",
+            await _operations.RunFilesAsync(move ? "Moving" : "Copying",
                 (op, ct) => op.CopyOrMove(sources, fullTarget, move, ct));
         }
         _active.MarkAll(false);
@@ -560,7 +527,7 @@ public partial class MainWindow : Window
         if (sender is not FilePanel target) return;
         var files = e.Files.ToList();
         var folder = AsFolderTarget(e.TargetFolder);
-        await RunWithProgressAsync(e.Move ? "Moving" : "Copying", (op, ct) => op.CopyOrMove(files, folder, e.Move, ct));
+        await _operations.RunFilesAsync(e.Move ? "Moving" : "Copying", (op, ct) => op.CopyOrMove(files, folder, e.Move, ct));
         SetActive(target);
         await RefreshBothAsync();
     }
@@ -600,7 +567,7 @@ public partial class MainWindow : Window
                 permanent ? MessageBoxImage.Warning : MessageBoxImage.Question) != MessageBoxResult.Yes)
             return false;
         var paths = items.Select(i => i.Path).ToList();
-        await RunWithProgressAsync("Deleting", (op, ct) => op.Delete(paths, !permanent, ct));
+        await _operations.RunFilesAsync("Deleting", (op, ct) => op.Delete(paths, !permanent, ct));
         return true;
     }
 
@@ -612,7 +579,7 @@ public partial class MainWindow : Window
     private async Task<int> CopyFromSearchAsync(IReadOnlyList<TransferItem> items, string target, TransferOptions options)
     {
         int skipped = 0;
-        await RunWithProgressAsync(options.Move ? "Moving" : "Copying", (op, ct) =>
+        await _operations.RunFilesAsync(options.Move ? "Moving" : "Copying", (op, ct) =>
         {
             var errors = new List<string>();
             var plan = SearchTransfer.Plan(items, target, options, errors, op.ReportStatus, ct, out skipped);
@@ -727,100 +694,6 @@ public partial class MainWindow : Window
         return done;
     }
 
-    private static bool AskPermanentCloudDelete(Window owner, IReadOnlyList<string> paths)
-    {
-        const int shown = 10;
-        var lines = paths.Take(shown).Select(p => "    " + Path.GetFileName(p)).ToList();
-        if (paths.Count > shown) lines.Add($"    ... and {paths.Count - shown} more");
-        string what = paths.Count == 1 ? "This cloud file or folder" : $"These {paths.Count} cloud files and folders";
-        var msg = $"{what} can't go to the Recycle Bin: the cloud service doesn't allow it, " +
-                  "or the file is only online (not downloaded).\n\n" +
-                  $"{string.Join("\n", lines)}\n\n" +
-                  "Delete permanently? This also removes them from the cloud. " +
-                  "The cloud service may keep them for a while under Recently deleted on its web site.";
-        return MessageBox.Show(owner, msg, "Delete cloud files", MessageBoxButton.YesNo, MessageBoxImage.Warning)
-               == MessageBoxResult.Yes;
-    }
-
-    /// <summary>The progress windows of the file operations running now (Find Files can start one beside another).</summary>
-    private readonly List<ProgressDialog> _work = [];
-
-    private void BeginWork(ProgressDialog progress)
-    {
-        _work.Add(progress);
-        IsEnabled = false;
-        progress.Show();
-    }
-
-    private void EndWork(ProgressDialog progress)
-    {
-        _work.Remove(progress);
-        progress.Finish();
-        IsEnabled = _work.Count == 0;
-        Activate();
-    }
-
-    private enum WorkResult { Done, Cancelled, Failed }
-
-    /// <summary>
-    /// Runs a file operation in the background with a progress window. The main window is locked meanwhile and can't be
-    /// closed. An error that stops the operation is shown here; <paramref name="failed"/> goes before it.
-    /// </summary>
-    private async Task<WorkResult> RunWorkAsync(string title, Action<ProgressDialog, IProgress<OpProgress>> work, string failed = "")
-    {
-        var dlg = new ProgressDialog(title) { Owner = this };
-        IProgress<OpProgress> progress = new Progress<OpProgress>(dlg.Report);   // made here, so reports come back to this thread
-        BeginWork(dlg);
-        string error;
-        try
-        {
-            await Task.Run(() => work(dlg, progress));
-            return WorkResult.Done;
-        }
-        catch (OperationCanceledException) { return WorkResult.Cancelled; }
-        catch (Exception ex) { error = ex.Message; }
-        finally { EndWork(dlg); }
-        Warn(failed + error);
-        return WorkResult.Failed;
-    }
-
-    /// <summary>True, with a message, while a file operation runs: closing or restarting now would cut it off halfway.</summary>
-    private bool WarnIfWorking(string action)
-    {
-        if (_work.Count == 0) return false;
-        Warn($"Kreaton Commander can't {action} now: \"{_work[^1].Title}\" is still running.\n\n" +
-             "Wait until it is done, or press Cancel in its window first.");
-        if (_work.Count > 0) _work[^1].Activate();
-        return true;
-    }
-
-    /// <summary>Copy, move, delete, extract or synchronize: with the questions they may ask, and their problems listed at the end.</summary>
-    private async Task RunWithProgressAsync(string title, Action<FileOperations, CancellationToken> work)
-    {
-        List<string> errors = [];
-        var result = await RunWorkAsync(title, (dlg, progress) =>
-        {
-            var op = new FileOperations(progress, (src, dst) => Dispatcher.Invoke(() => OverwriteDialog.Ask(dlg, src, dst)))
-            {
-                ConfirmPermanentCloudDelete = paths => Dispatcher.Invoke(() => AskPermanentCloudDelete(dlg, paths)),
-                AskLocked = (path, message) => Dispatcher.Invoke(() => LockedDialog.Ask(dlg, path, message)),
-            };
-            errors = op.Errors;
-            work(op, dlg.Token);
-        });
-
-        if (errors.Count > 0)
-        {
-            var shown = string.Join("\n", errors.Take(15));
-            if (errors.Count > 15) shown += $"\n... and {errors.Count - 15} more";
-            Warn($"{title} {(result == WorkResult.Done ? "finished" : "stopped")} with {errors.Count} problem(s):\n\n{shown}");
-        }
-        else if (result == WorkResult.Cancelled)
-        {
-            Warn($"{title} was cancelled. What was done before that is kept.");
-        }
-    }
-
     /// <summary>
     /// Synchronize (Ctrl+Shift+S) makes the target panel's folder a copy of the source: compares first
     /// (subfolders too, if wanted), shows what will change, and only then copies, updates and deletes.
@@ -848,7 +721,7 @@ public partial class MainWindow : Window
         var sync = new FolderSync(check.Source, check.Target, subfolders);
 
         // 1. Compare
-        if (await RunWorkAsync("Comparing folders", (dlg, progress) => sync.Compare(progress, dlg.Token), "Comparing failed: ")
+        if (await _operations.RunAsync("Comparing folders", (dlg, progress) => sync.Compare(progress, dlg.Token), "Comparing failed: ")
             != WorkResult.Done) return;
 
         if (compareOnly)
@@ -883,7 +756,7 @@ public partial class MainWindow : Window
 
         // 3. Execute
         bool recycle = confirm.ToRecycleBin;
-        await RunWithProgressAsync("Synchronizing", (op, ct) => op.Synchronize(sync, recycle, ct));
+        await _operations.RunFilesAsync("Synchronizing", (op, ct) => op.Synchronize(sync, recycle, ct));
         await RefreshBothAsync();
     }
 
@@ -938,7 +811,7 @@ public partial class MainWindow : Window
         bool gzip = dialog.GZip;
         var level = dialog.Level;
 
-        var result = await RunWorkAsync(gzip ? "Packing into .gz" : "Packing into .zip", (dlg, progress) =>
+        var result = await _operations.RunAsync(gzip ? "Packing into .gz" : "Packing into .zip", (dlg, progress) =>
         {
             if (gzip) Packer.CreateGZip(items[0], target, level, progress, dlg.Token);
             else Packer.CreateZip(target, items, level, progress, dlg.Token);
@@ -997,7 +870,7 @@ public partial class MainWindow : Window
         bool move = Clipboard.GetData("Preferred DropEffect") is MemoryStream ms &&
                     ms.Length >= 4 && (BitConverter.ToInt32(ms.ToArray(), 0) & 2) != 0;
         var target = AsFolderTarget(_active.CurrentPath);
-        await RunWithProgressAsync(move ? "Moving" : "Copying", (op, ct) => op.CopyOrMove(files, target, move, ct));
+        await _operations.RunFilesAsync(move ? "Moving" : "Copying", (op, ct) => op.CopyOrMove(files, target, move, ct));
         if (move) Clipboard.Clear();
         await RefreshBothAsync();
     }
@@ -1007,7 +880,7 @@ public partial class MainWindow : Window
     private async Task SetShowHiddenAsync(bool show)
     {
         _settings.ShowHidden = show;
-        ShowHiddenMenu.IsChecked = show;
+        _showHiddenMenu!.IsChecked = show;
         LeftPanel.ShowHidden = RightPanel.ShowHidden = show;
         await RefreshBothAsync();
     }
@@ -1022,7 +895,7 @@ public partial class MainWindow : Window
             MessageBox.Show(this, $"{_settings.Hotkey} is taken by another program or by Windows, so it doesn't work now.", "Settings");
         foreach (var p in new[] { LeftPanel, RightPanel })
             p.ApplyListFont(_settings.ListFontFamily, _settings.ListFontSize, _settings.ListLineSpacing);
-        UpdateShellNote();
+        CommandLine.ShowShell();
         if (hidden != _settings.ShowHidden) await SetShowHiddenAsync(_settings.ShowHidden);
         _active.FocusList();
     }
@@ -1039,163 +912,19 @@ public partial class MainWindow : Window
     {
         var items = _active.GetSelectedOrCurrent().Where(i => !i.IsParent).ToList();
         if (items.Count == 0) return;
-        InsertIntoCommandLine(items.Select(i => fullPath ? i.FullPath : i.Name), focus: false);
+        CommandLine.Insert(items.Select(i => fullPath ? i.FullPath : i.Name), focus: false);
     }
 
-    private TextBox? CmdTextBox => CmdBox.Template?.FindName("PART_EditableTextBox", CmdBox) as TextBox;
-
-    /// <summary>Ctrl+Down: the cursor to the end of the command line.</summary>
-    private void FocusCommandLine()
+    /// <summary>A command typed in the command line: "cd" opens a folder in the active panel, the rest goes to the shell.</summary>
+    private void RunTypedCommand(string text)
     {
-        CmdBox.Focus();
-        if (CmdTextBox is { } box)
+        if (CommandText.ChangeFolder(text) is { } folder)
         {
-            box.Focus();
-            box.CaretIndex = box.Text.Length;
-        }
-    }
-
-    /// <summary>
-    /// Adds names or paths at the command line's cursor (at the end when it isn't in the box),
-    /// quoted when they have spaces and with a space on each side.
-    /// </summary>
-    private void InsertIntoCommandLine(IEnumerable<string> names, bool focus)
-    {
-        var text = string.Join(" ", names.Select(n => n.Contains(' ') ? $"\"{n}\"" : n));
-        if (text.Length == 0) return;
-        var box = CmdTextBox;
-        var current = CmdBox.Text;
-        int at = box != null && box.IsKeyboardFocusWithin ? box.CaretIndex : current.Length;
-        if (at > 0 && current[at - 1] != ' ') text = " " + text;
-        if (at >= current.Length || current[at] != ' ') text += " ";
-        CmdBox.Text = current.Insert(at, text);
-        if (focus) FocusCommandLine();
-        if (box != null) box.CaretIndex = at + text.Length;
-    }
-
-    private static string[]? DroppedFiles(DragEventArgs e) =>
-        e.Data.GetDataPresent(DataFormats.FileDrop) ? e.Data.GetData(DataFormats.FileDrop) as string[] : null;
-
-    private void CmdBox_DragOver(object sender, DragEventArgs e)
-    {
-        if (DroppedFiles(e) is not { Length: > 0 }) return; // text drags keep the text box's own handling
-        e.Effects = DragDropEffects.Copy & e.AllowedEffects;
-        if (e.Effects == DragDropEffects.None) e.Effects = DragDropEffects.Link & e.AllowedEffects;
-        e.Handled = true;
-    }
-
-    /// <summary>Files dropped on the command line (from a panel or Explorer) go in as full paths; nothing is copied.</summary>
-    private void CmdBox_Drop(object sender, DragEventArgs e)
-    {
-        if (DroppedFiles(e) is not { Length: > 0 } files) return;
-        e.Handled = true;
-        e.Effects = DragDropEffects.Copy & e.AllowedEffects; // tells the source nothing moved
-        InsertIntoCommandLine(files, focus: true);
-    }
-
-    private const int CommandHistorySize = 10;
-
-    private void LoadCommandHistory()
-    {
-        CmdBox.ItemsSource = null;
-        CmdBox.ItemsSource = _settings.CommandHistory.ToList();
-    }
-
-    /// <summary>Puts a command first in the history (once), keeping the last 10.</summary>
-    private void RememberCommand(string command)
-    {
-        var list = _settings.CommandHistory;
-        list.RemoveAll(c => c.Equals(command, StringComparison.Ordinal));
-        list.Insert(0, command);
-        if (list.Count > CommandHistorySize) list.RemoveRange(CommandHistorySize, list.Count - CommandHistorySize);
-        LoadCommandHistory();
-    }
-
-    /// <summary>Shows which program runs the command line, e.g. "PowerShell 7".</summary>
-    private void UpdateShellNote()
-    {
-        var shell = _settings.CommandShell;
-        var exe = Path.GetFileName(shell.Trim('"'));
-        ShellNote.Text = "→ " + exe.ToLowerInvariant() switch
-        {
-            "pwsh.exe" or "pwsh" => "PowerShell 7",
-            "powershell.exe" or "powershell" => "Windows PowerShell",
-            "cmd.exe" or "cmd" => "Command Prompt (cmd)",
-            "wsl.exe" or "wsl" => "WSL",
-            "bash.exe" or "bash" => "Bash",
-            _ => exe,
-        };
-        ShellNote.ToolTip = $"The command line runs with {shell} {_settings.CommandArguments}\nClick to change it in Settings.";
-    }
-
-    private async void ShellNote_Click(object sender, MouseButtonEventArgs e) => await EditSettingsAsync();
-
-    private void CmdBox_KeyDown(object sender, KeyEventArgs e)
-    {
-        // Ctrl+V with files on the clipboard (copied in a panel or in Explorer): their full paths
-        if (e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && Clipboard.ContainsFileDropList())
-        {
-            InsertIntoCommandLine(Clipboard.GetFileDropList().Cast<string>(), focus: true);
-            e.Handled = true;
+            if (folder.Length > 0) _ = _active.NavigateAsync(Path.Combine(_active.RealFolder, folder), focus: true);
             return;
         }
-        if (e.Key == Key.Escape)
-        {
-            if (CmdBox.IsDropDownOpen)
-            {
-                CmdBox.IsDropDownOpen = false;
-                e.Handled = true;
-                return;
-            }
-            CmdBox.Text = "";
-            _active.FocusList();
-            e.Handled = true;
-            return;
-        }
-        if (e.Key != Key.Enter) return;
-        e.Handled = true;
-        CmdBox.IsDropDownOpen = false;
-        var text = CmdBox.Text.Trim();
-        if (text.Length == 0) return;
-        RememberCommand(text);
-
-        if (text.Equals("cd", StringComparison.OrdinalIgnoreCase) || text.StartsWith("cd ", StringComparison.OrdinalIgnoreCase))
-        {
-            var arg = text[2..].Trim().Trim('"');
-            if (arg.Length > 0)
-                _ = _active.NavigateAsync(Path.Combine(_active.RealFolder, Environment.ExpandEnvironmentVariables(arg)), focus: true);
-        }
-        else
-        {
-            RunInShell(text);
-            _active.FocusList();
-        }
-        CmdBox.SelectedIndex = -1;
-        CmdBox.Text = "";
-    }
-
-    /// <summary>Runs the typed command with the configured shell (PowerShell by default).</summary>
-    private void RunInShell(string command)
-    {
-        var template = _settings.CommandArguments;
-        var arg = template.Contains("\"{0}\"") ? EscapeForQuotedArgument(command) : command;
-        Start(_settings.CommandShell, template.Replace("{0}", arg), _active.RealFolder);
-    }
-
-    /// <summary>Escapes text for use inside "..." on a Windows command line (quotes and the backslashes before them).</summary>
-    private static string EscapeForQuotedArgument(string text)
-    {
-        var sb = new StringBuilder();
-        int backslashes = 0;
-        foreach (var c in text)
-        {
-            if (c == '\\') { backslashes++; continue; }
-            if (c == '"') sb.Append('\\', backslashes * 2 + 1).Append('"');
-            else sb.Append('\\', backslashes).Append(c);
-            backslashes = 0;
-        }
-        sb.Append('\\', backslashes * 2); // a trailing backslash must not escape the closing quote
-        return sb.ToString();
+        Start(_settings.CommandShell, CommandText.ShellArguments(_settings.CommandArguments, text), _active.RealFolder);
+        _active.FocusList();
     }
 
     private void Start(string file, string args, string? workingDir = null)
@@ -1213,71 +942,7 @@ public partial class MainWindow : Window
 
     private void VersionStatus_Click(object sender, MouseButtonEventArgs e)
     {
-        if (BackgroundUpdate.ReadyVersion is string version) ConfirmUpdate(version);
-        else Execute("About");
-    }
-
-    private bool _updateAsked;
-
-    /// <summary>
-    /// A new version has been downloaded: the version at the bottom right turns into a notice, and the app asks
-    /// once whether to install it now. Nothing is installed without a yes; the notice stays clickable.
-    /// </summary>
-    private void ShowUpdateReady(string version)
-    {
-        VersionStatus.Text = $"Update {version} ready – install";
-        VersionStatus.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2F, 0x55, 0xD4));
-        VersionStatus.FontWeight = FontWeights.SemiBold;
-        VersionStatus.ToolTip = $"{BuildInfo.Display}\nVersion {version} is downloaded. Click to install it and restart.";
-
-        // Ask once, when the window is up and no other dialog is open (otherwise the notice is enough)
-        if (_updateAsked || !IsLoaded || _work.Count > 0 || System.Windows.Interop.ComponentDispatcher.IsThreadModal) return;
-        _updateAsked = true;
-        ConfirmUpdate(version);
-    }
-
-    private void ConfirmUpdate(string version)
-    {
-        var answer = MessageBox.Show(this,
-            $"A new version of Kreaton Commander ({version}) has been downloaded.\n\n" +
-            "Install it now? The app restarts, and your tabs and settings are kept.\n\n" +
-            "If you choose No, you can install it later by clicking the notice at the bottom right.",
-            "Update ready", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (answer != MessageBoxResult.Yes || WarnIfWorking("restart")) return;
-        SaveState();
-        BackgroundUpdate.RestartNow();
-    }
-
-    private async Task CheckForUpdatesAsync(Window owner)
-    {
-        if (!_updateManager.IsInstalled)
-        {
-            MessageBox.Show(owner, "Updates are only available in the installed app.", "Update Check",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-        try
-        {
-            var newVersion = await _updateManager.CheckForUpdatesAsync();
-            if (newVersion == null)
-            {
-                MessageBox.Show(owner, $"You have the latest version (v{BuildInfo.Version}).", "Update Check", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-            var confirm = MessageBox.Show(owner,
-                $"A new version ({newVersion.TargetFullRelease.Version}) is available. Do you want to download and install it now?",
-                "Update Available", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (confirm != MessageBoxResult.Yes) return;
-
-            await _updateManager.DownloadUpdatesAsync(newVersion);
-            if (WarnIfWorking("restart")) return;   // started while the update was downloading
-            SaveState();
-            _updateManager.ApplyUpdatesAndRestart(newVersion);
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(owner, $"Update failed: {ex.Message}", "Update Error", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
+        if (!_updates.OfferReady()) Execute(CommandId.About);
     }
 
     private void Warn(string message) =>
@@ -1302,14 +967,14 @@ public partial class MainWindow : Window
     /// <summary>F12: find a menu command by key or name, run it, or put it on a button.</summary>
     private void ShowCommandList()
     {
-        var list = new CommandListWindow(_commands, _buttons, () =>
+        var list = new CommandListWindow(_buttons, () =>
         {
-            _settings.Buttons = [.. _buttons];
+            _settings.Buttons = [.. _buttons.Select(b => b.ToString())];
             UpdateButtons();
         }) { Owner = this };
         list.ShowDialog();
         _active.FocusList();
-        if (list.RunCommand is string cmd) Execute(cmd);
+        if (list.RunCommand is { } cmd) Execute(cmd);
     }
 
     /// <summary>Draws the eight buttons at the bottom: a blue numbered dot at the top left, then key and name.</summary>
@@ -1318,7 +983,7 @@ public partial class MainWindow : Window
         ButtonBar.Children.Clear();
         for (int i = 0; i < _buttons.Length; i++)
         {
-            var c = _commands.FirstOrDefault(c => c.Tag == _buttons[i]);
+            var c = AppCommands.Get(_buttons[i]);
             var dot = CommandListWindow.Dot(i + 1);
             dot.Margin = new Thickness(4, 0, 0, 0);
             dot.HorizontalAlignment = HorizontalAlignment.Left;
@@ -1331,8 +996,8 @@ public partial class MainWindow : Window
                 Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(22, 0, 6, 0),
             };
-            text.Children.Add(new TextBlock { Text = c?.Name ?? "", FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
-            if (c?.MainKey.Length > 0)
+            text.Children.Add(new TextBlock { Text = c.Name, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
+            if (c.MainKey.Length > 0)
                 text.Children.Add(new TextBlock
                 {
                     Text = c.MainKey, FontSize = 11, Foreground = System.Windows.Media.Brushes.DimGray,
@@ -1345,7 +1010,7 @@ public partial class MainWindow : Window
             var button = new Button
             {
                 Content = content, Tag = _buttons[i],
-                ToolTip = $"{c?.Name} ({(c?.Keys.Length > 0 ? c.Keys + ", " : "")}Alt+{i + 1})" +
+                ToolTip = $"{c.Name} ({(c.Keys.Length > 0 ? c.Keys + ", " : "")}Alt+{i + 1})" +
                           "\nF12 puts another command on this button.",
             };
             button.Click += Cmd_Click;
@@ -1354,7 +1019,7 @@ public partial class MainWindow : Window
     }
 
     private void ShowAbout() =>
-        new AboutWindow(CheckForUpdatesAsync, ShowShortcuts) { Owner = this }.ShowDialog();
+        new AboutWindow(_updates.CheckAsync, ShowShortcuts) { Owner = this }.ShowDialog();
 
     private void InfoButton_Click(object sender, RoutedEventArgs e) => ShowAbout();
 
@@ -1409,14 +1074,14 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
-        if (WarnIfWorking("close")) e.Cancel = true;
+        if (_operations.WarnIfWorking("close")) e.Cancel = true;
         else SaveState();
     }
 
     /// <summary>Windows is shutting down or signing out: hold it while files are being worked on. Windows then asks the user.</summary>
     private void OnSessionEnding(object sender, SessionEndingCancelEventArgs e)
     {
-        if (_work.Count > 0) e.Cancel = true;
+        if (_operations.Busy) e.Cancel = true;
     }
 
     /// <summary>Saves the tabs, the window position and the other settings.</summary>

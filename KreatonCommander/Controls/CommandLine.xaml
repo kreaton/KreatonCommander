@@ -1,0 +1,13 @@
+<UserControl x:Class="KreatonCommander.Controls.CommandLine"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <TextBlock x:Name="ShellNote" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
+                   Foreground="#2B3A9E" Cursor="Hand" MouseLeftButtonUp="ShellNote_Click"
+                   ToolTip="The program that runs the command line. Click to change it in Settings."/>
+        <TextBlock x:Name="FolderText" VerticalAlignment="Center" Margin="0,0,4,0" Foreground="#444"/>
+        <ComboBox x:Name="Input" IsEditable="True" IsTextSearchEnabled="False" PreviewKeyDown="Input_KeyDown"
+                  AllowDrop="True" PreviewDragEnter="Input_DragOver" PreviewDragOver="Input_DragOver" PreviewDrop="Input_Drop"
+                  ToolTip="Command line: runs in the active folder with the shell shown on the right. 'cd path' changes folder. The list (or Up/Down) has the last 10 commands. Ctrl+↓ puts the cursor here. Ctrl+Enter adds the file name, Ctrl+Shift+Enter the full path; you can also drop files here or paste copied files (Ctrl+V)."/>
+    </DockPanel>
+</UserControl>

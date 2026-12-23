@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="clr-namespace:KreatonCommander.Controls"
+        xmlns:cmd="clr-namespace:KreatonCommander.Commands"
         Title="Kreaton Commander" Icon="/Assets/KreatonCommander.ico" Height="750" Width="1200" FontSize="13"
         TextOptions.TextFormattingMode="Display"
         PreviewKeyDown="Window_PreviewKeyDown" Closing="Window_Closing" StateChanged="Window_StateChanged">
@@ -153,111 +154,16 @@
                         </TextBlock.RenderTransform>
                     </TextBlock>
                 </Button>
-                <Button DockPanel.Dock="Right" Style="{StaticResource BarIconButton}" Tag="Settings" Click="Cmd_Click"
+                <Button DockPanel.Dock="Right" Style="{StaticResource BarIconButton}" Tag="{x:Static cmd:CommandId.Settings}" Click="Cmd_Click"
                         ToolTip="Settings" Content="&#xE713;"/>
 
                 <Image x:Name="TitleIcon" Width="20" Height="20" Margin="12,0,4,0" VerticalAlignment="Center"
                        RenderOptions.BitmapScalingMode="HighQuality"/>
-            <Menu x:Name="MainMenu" Background="Transparent" VerticalAlignment="Center" Margin="2,0,0,0"
-                  ItemContainerStyle="{StaticResource TitleMenuItem}" WindowChrome.IsHitTestVisibleInChrome="True">
-                <MenuItem Header="_Files">
-                    <MenuItem Header="_View" InputGestureText="F3" Tag="View" Click="Cmd_Click"/>
-                    <MenuItem Header="_Edit" InputGestureText="F4" Tag="Edit" Click="Cmd_Click"/>
-                    <MenuItem Header="_Copy..." InputGestureText="F5" Tag="Copy" Click="Cmd_Click"/>
-                    <MenuItem Header="_Move..." InputGestureText="F6" Tag="Move" Click="Cmd_Click"/>
-                    <MenuItem Header="_Rename..." InputGestureText="F2 / Shift+F6" Tag="Rename" Click="Cmd_Click"/>
-                    <MenuItem Header="Pac_k into .zip / .gz..." InputGestureText="Alt+F5" Tag="Pack" Click="Cmd_Click"
-                              ToolTip="Pack the marked files and folders (or the one under the cursor) into a zip file, or a single file into a .gz"/>
-                    <MenuItem Header="_New folder..." InputGestureText="F7" Tag="NewFolder" Click="Cmd_Click"/>
-                    <MenuItem Header="_Delete" InputGestureText="Del / F8" Tag="Delete" Click="Cmd_Click"/>
-                    <MenuItem Header="Delete _permanently" InputGestureText="Shift+Del" Tag="DeletePermanent" Click="Cmd_Click"/>
-                    <MenuItem Header="Remove empty _folders..." Tag="RemoveEmpty" Click="Cmd_Click"
-                              ToolTip="Remove the folders with no files in them, inside the marked folders or the current folder. Asks first."/>
-                    <Separator/>
-                    <MenuItem Header="_Open folder..." InputGestureText="Ctrl+O" Tag="BrowseFolder" Click="Cmd_Click"/>
-                    <MenuItem Header="Chan_ge drive..." InputGestureText="Alt+↓" Tag="DriveActive" Click="Cmd_Click"
-                              ToolTip="Open the drive list of the source panel: type the drive letter, then Enter. Esc keeps the drive."/>
-                    <MenuItem x:Name="ShowHiddenMenu" Header="Show h_idden/system files" InputGestureText="Ctrl+H"
-                              IsCheckable="True" Tag="ToggleHidden" Click="Cmd_Click"/>
-                    <Separator/>
-                    <MenuItem Header="Copy to clip_board" InputGestureText="Ctrl+C" Tag="ClipCopy" Click="Cmd_Click"/>
-                    <MenuItem Header="Cu_t to clipboard" InputGestureText="Ctrl+X" Tag="ClipCut" Click="Cmd_Click"/>
-                    <MenuItem Header="_Paste" InputGestureText="Ctrl+V" Tag="ClipPaste" Click="Cmd_Click"/>
-                    <MenuItem Header="Copy pat_h to clipboard" InputGestureText="Ctrl+Shift+C" Tag="CopyPath" Click="Cmd_Click"
-                              ToolTip="Put the full path of the marked files and folders (or the one under the cursor) on the clipboard as text, one per line"/>
-                    <Separator/>
-                    <MenuItem Header="P_roperties" InputGestureText="Alt+Enter" Tag="Properties" Click="Cmd_Click"/>
-                    <Separator/>
-                    <MenuItem Header="E_xit" InputGestureText="Alt+F4" Tag="Exit" Click="Cmd_Click"/>
-                </MenuItem>
-                <MenuItem Header="_Mark">
-                    <MenuItem Header="Mark _all" InputGestureText="Ctrl+A" Tag="MarkAll" Click="Cmd_Click"/>
-                    <MenuItem Header="_Unmark all" InputGestureText="Ctrl+Shift+A" Tag="UnmarkAll" Click="Cmd_Click"/>
-                    <MenuItem Header="_Mark by pattern..." InputGestureText="Num +" Tag="MarkPattern" Click="Cmd_Click"/>
-                    <MenuItem Header="U_nmark by pattern..." InputGestureText="Num -" Tag="UnmarkPattern" Click="Cmd_Click"/>
-                    <MenuItem Header="_Invert marks" InputGestureText="Num *" Tag="InvertMarks" Click="Cmd_Click"/>
-                </MenuItem>
-                <MenuItem Header="_Tabs">
-                    <MenuItem Header="_New tab" InputGestureText="Ctrl+T" Tag="NewTab" Click="Cmd_Click"/>
-                    <MenuItem Header="_Close tab" InputGestureText="Ctrl+W" Tag="CloseTab" Click="Cmd_Click"/>
-                    <MenuItem Header="Ne_xt tab" InputGestureText="Ctrl+Tab" Tag="NextTab" Click="Cmd_Click"/>
-                    <MenuItem Header="_Previous tab" InputGestureText="Ctrl+Shift+Tab" Tag="PrevTab" Click="Cmd_Click"/>
-                </MenuItem>
-                <MenuItem Header="_Commands">
-                    <MenuItem Header="Most used _folders..." InputGestureText="Ctrl+D" Tag="Hotlist" Click="Cmd_Click"/>
-                    <MenuItem Header="F_ilter names..." InputGestureText="Ctrl+F" Tag="Filter" Click="Cmd_Click"/>
-                    <MenuItem Header="_Search files..." InputGestureText="Alt+F7" Tag="Search" Click="Cmd_Click"/>
-                    <MenuItem Header="_Refresh" InputGestureText="Ctrl+R" Tag="Refresh" Click="Cmd_Click"/>
-                    <Separator/>
-                    <MenuItem Header="S_wap panels" InputGestureText="Ctrl+U" Tag="Swap" Click="Cmd_Click"/>
-                    <MenuItem Header="Left folder _to right panel" InputGestureText="Ctrl+→" Tag="LeftToRight" Click="Cmd_Click"
-                              ToolTip="Open the left panel's folder in the right panel"/>
-                    <MenuItem Header="Right folder to left p_anel" InputGestureText="Ctrl+←" Tag="RightToLeft" Click="Cmd_Click"
-                              ToolTip="Open the right panel's folder in the left panel"/>
-                    <Separator/>
-                    <MenuItem Header="M_ulti-rename..." InputGestureText="Ctrl+M" Tag="MultiRename" Click="Cmd_Click"
-                              ToolTip="Rename the marked files and folders at once by replacing text in their names, with a preview that checks for clashes"/>
-                    <MenuItem Header="_Compare files..." InputGestureText="Ctrl+Alt+C" Tag="CompareFiles" Click="Cmd_Click"
-                              ToolTip="Compare the file selected in the left panel with the one in the right panel, by line or by content"/>
-                    <MenuItem Header="Compare f_olders..." InputGestureText="Ctrl+Shift+F" Tag="CompareFolders" Click="Cmd_Click"
-                              ToolTip="List what differs between the source and target folders: only on one side, or newer on one side. Changes nothing."/>
-                    <MenuItem Header="S_ynchronize..." InputGestureText="Ctrl+Shift+S" Tag="Sync" Click="Cmd_Click"
-                              ToolTip="Make the target panel's folder a copy of the source: copy new files, update older ones, delete extra ones. Shows the changes first."/>
-                    <Separator/>
-                    <MenuItem Header="Open in _Explorer" InputGestureText="Ctrl+E" Tag="Explorer" Click="Cmd_Click"/>
-                    <MenuItem Header="Ter_minal here" InputGestureText="Ctrl+Alt+T" Tag="Terminal" Click="Cmd_Click"/>
-                    <Separator/>
-                    <MenuItem Header="Go to pat_h" InputGestureText="Ctrl+L / Alt+D" Tag="FocusPath" Click="Cmd_Click"
-                              ToolTip="Edit the path at the top of the active panel: type a folder and press Enter. Esc goes back to the panel."/>
-                    <MenuItem Header="Go to command _line" InputGestureText="Ctrl+↓" Tag="FocusCmd" Click="Cmd_Click"
-                              ToolTip="Put the cursor in the command line at the bottom. Esc goes back to the panel."/>
-                    <MenuItem Header="File _name to command line" InputGestureText="Ctrl+Enter" Tag="NameToCmd" Click="Cmd_Click"
-                              ToolTip="Add the names of the marked files (or the one under the cursor) to the command line"/>
-                    <MenuItem Header="Full _path to command line" InputGestureText="Ctrl+Shift+Enter" Tag="PathToCmd" Click="Cmd_Click"
-                              ToolTip="Add the full paths of the marked files (or the one under the cursor) to the command line"/>
-                    <Separator/>
-                    <MenuItem Header="Settin_gs..." Tag="Settings" Click="Cmd_Click"/>
-                </MenuItem>
-                <MenuItem Header="_Network">
-                    <MenuItem Header="_Connect network drive..." InputGestureText="Ctrl+Shift+N" Tag="NetConnect" Click="Cmd_Click"
-                              ToolTip="Map a shared folder on the network to a drive letter (Windows' Map Network Drive)"/>
-                    <MenuItem Header="_Disconnect network drive..." InputGestureText="Ctrl+Shift+D" Tag="NetDisconnect" Click="Cmd_Click"
-                              ToolTip="Remove a mapped network drive"/>
-                    <Separator/>
-                    <MenuItem Header="_Share this folder..." InputGestureText="Ctrl+Shift+H" Tag="NetShare" Click="Cmd_Click"
-                              ToolTip="Share the active panel's folder on the network (the folder's Sharing properties)"/>
-                </MenuItem>
-                <MenuItem Header="_Help">
-                    <MenuItem Header="_Keyboard shortcuts" InputGestureText="F1" Tag="Help" Click="Cmd_Click"/>
-                    <MenuItem Header="_Shortcuts..." InputGestureText="F12" Tag="CommandList" Click="Cmd_Click"
-                              ToolTip="Find a command by part of its key or name, run it, or put it on one of the eight buttons at the bottom"/>
-                    <Separator/>
-                    <MenuItem Header="Check for _updates" Tag="Update" Click="Cmd_Click"/>
-                    <MenuItem Header="_About Kreaton Commander" Tag="About" Click="Cmd_Click"/>
-                </MenuItem>
-            </Menu>
+                <!-- Filled from the command table, Commands/AppCommands -->
+                <Menu x:Name="MainMenu" Background="Transparent" VerticalAlignment="Center" Margin="2,0,0,0"
+                      ItemContainerStyle="{StaticResource TitleMenuItem}" WindowChrome.IsHitTestVisibleInChrome="True"/>
                 <!-- Like Rider's project widget: the active folder; click for the most used folders (Ctrl+D) -->
-                <Button x:Name="FolderWidget" Style="{StaticResource BarWidget}" Tag="Hotlist" Click="Cmd_Click"
+                <Button x:Name="FolderWidget" Style="{StaticResource BarWidget}" Tag="{x:Static cmd:CommandId.Hotlist}" Click="Cmd_Click"
                         Margin="10,0,0,0" HorizontalAlignment="Left">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8B7;" FontSize="14"
@@ -288,13 +194,7 @@
         <DockPanel DockPanel.Dock="Bottom" Margin="4,2">
             <TextBlock x:Name="VersionStatus" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,2,0"
                        Foreground="#888" Cursor="Hand" MouseLeftButtonUp="VersionStatus_Click"/>
-            <TextBlock x:Name="ShellNote" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
-                       Foreground="#2B3A9E" Cursor="Hand" MouseLeftButtonUp="ShellNote_Click"
-                       ToolTip="The program that runs the command line. Click to change it in Settings."/>
-            <TextBlock x:Name="CmdPathText" VerticalAlignment="Center" Margin="0,0,4,0" Foreground="#444"/>
-            <ComboBox x:Name="CmdBox" IsEditable="True" IsTextSearchEnabled="False" PreviewKeyDown="CmdBox_KeyDown"
-                      AllowDrop="True" PreviewDragEnter="CmdBox_DragOver" PreviewDragOver="CmdBox_DragOver" PreviewDrop="CmdBox_Drop"
-                      ToolTip="Command line: runs in the active folder with the shell shown on the right. 'cd path' changes folder. The list (or Up/Down) has the last 10 commands. Ctrl+↓ puts the cursor here. Ctrl+Enter adds the file name, Ctrl+Shift+Enter the full path; you can also drop files here or paste copied files (Ctrl+V)."/>
+            <c:CommandLine x:Name="CommandLine"/>
         </DockPanel>
 
         <Grid Margin="2">

@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using KreatonCommander.Services;
+using KreatonCommander.Commands;
 
 namespace KreatonCommander.Help;
 
@@ -17,19 +17,17 @@ public partial class CommandListWindow : Window
     private static readonly Brush KeyBorder = Frozen("#C9CED8");
     private static readonly Brush Blue = Frozen("#2F55D4");
 
-    private readonly IReadOnlyList<MenuCommand> _commands;
-    private readonly string[] _buttons;
+    private readonly CommandId[] _buttons;
     private readonly Action _buttonsChanged;
 
     /// <summary>The command to run once this window has closed, if the user chose one.</summary>
-    public string? RunCommand { get; private set; }
+    public CommandId? RunCommand { get; private set; }
 
     /// <param name="buttons">The eight button commands; changed in place.</param>
     /// <param name="buttonsChanged">Called after a change, so the main window can redraw its buttons.</param>
-    public CommandListWindow(IReadOnlyList<MenuCommand> commands, string[] buttons, Action buttonsChanged)
+    public CommandListWindow(CommandId[] buttons, Action buttonsChanged)
     {
         InitializeComponent();
-        _commands = commands;
         _buttons = buttons;
         _buttonsChanged = buttonsChanged;
 
@@ -52,24 +50,24 @@ public partial class CommandListWindow : Window
         return b;
     }
 
-    private MenuCommand? Selected => (List.SelectedItem as FrameworkElement)?.Tag as MenuCommand;
+    private AppCommand? Selected => (List.SelectedItem as FrameworkElement)?.Tag as AppCommand;
 
     /// <summary>Lists the commands that match the search text, keeping the selection when it still matches.</summary>
     private void Fill()
     {
-        var keep = Selected?.Tag;
+        var keep = Selected?.Id;
         var query = SearchBox.Text.Trim();
         List.Items.Clear();
-        foreach (var c in _commands.Where(c => c.Matches(query)))
+        foreach (var c in AppCommands.InMenus.Where(c => c.Matches(query)))
             List.Items.Add(Row(c));
 
-        var again = List.Items.Cast<FrameworkElement>().FirstOrDefault(r => ((MenuCommand)r.Tag).Tag == keep);
+        var again = List.Items.Cast<FrameworkElement>().FirstOrDefault(r => ((AppCommand)r.Tag).Id == keep);
         List.SelectedItem = again ?? (List.Items.Count > 0 ? List.Items[0] : null);
         if (List.SelectedItem != null) List.ScrollIntoView(List.SelectedItem);
         UpdateSlotButtons();
     }
 
-    private Grid Row(MenuCommand c)
+    private Grid Row(AppCommand c)
     {
         var row = new Grid { Tag = c, Margin = new Thickness(2, 3, 2, 3) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(170) });
@@ -78,7 +76,7 @@ public partial class CommandListWindow : Window
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
 
         var keys = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
-        var alternatives = c.Keys.Split(" / ", StringSplitOptions.RemoveEmptyEntries);
+        var alternatives = c.AllKeys.ToArray();
         for (int a = 0; a < alternatives.Length; a++)
         {
             var combo = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 1, 0, 1) };
@@ -107,7 +105,7 @@ public partial class CommandListWindow : Window
         // The buttons this command is on, as the same blue numbered dots as on the buttons
         var dots = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         for (int i = 0; i < _buttons.Length; i++)
-            if (_buttons[i] == c.Tag) dots.Children.Add(Dot(i + 1));
+            if (_buttons[i] == c.Id) dots.Children.Add(Dot(i + 1));
         Grid.SetColumn(dots, 3);
         row.Children.Add(dots);
         return row;
@@ -142,10 +140,10 @@ public partial class CommandListWindow : Window
         for (int i = 0; i < SlotButtons.Children.Count; i++)
         {
             var b = (Button)SlotButtons.Children[i];
-            var now = _commands.FirstOrDefault(c => c.Tag == _buttons[i]);
+            var now = AppCommands.Get(_buttons[i]);
             b.IsEnabled = sel != null;
             b.ToolTip = (sel == null ? "" : $"Put \"{sel.Name}\" on button {i + 1} (Alt+{i + 1})\n") +
-                        $"Now: {(now == null ? "empty" : now.Name)}";
+                        $"Now: {now.Name}";
         }
         RunButton.IsEnabled = sel != null;
     }
@@ -153,14 +151,14 @@ public partial class CommandListWindow : Window
     private void Assign(int slot)
     {
         if (Selected is not { } c) return;
-        _buttons[slot] = c.Tag;
+        _buttons[slot] = c.Id;
         _buttonsChanged();
         Fill();
     }
 
     private void ResetButtons_Click(object sender, RoutedEventArgs e)
     {
-        AppSettings.DefaultButtons.CopyTo(_buttons, 0);
+        for (int i = 0; i < _buttons.Length; i++) _buttons[i] = AppCommands.DefaultButtons[i];
         _buttonsChanged();
         Fill();
     }
@@ -168,7 +166,7 @@ public partial class CommandListWindow : Window
     private void Run()
     {
         if (Selected is not { } c) return;
-        RunCommand = c.Tag;
+        RunCommand = c.Id;
         Close();
     }
 

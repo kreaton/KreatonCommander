@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using KreatonCommander.Commands;
 using KreatonCommander.Dialogs;
 using KreatonCommander.Models;
 using KreatonCommander.Services;
@@ -152,7 +153,7 @@ public partial class FilePanel : UserControl
     public event EventHandler<string>? Navigated;
 
     /// <summary>Commands the main window executes (context menu, shell "rename").</summary>
-    public event EventHandler<string>? CommandRequested;
+    public event EventHandler<CommandId>? CommandRequested;
 
     /// <summary>Files dropped to be copied/moved into this panel.</summary>
     public event EventHandler<FilesDroppedEventArgs>? FilesDropped;
@@ -1145,7 +1146,7 @@ public partial class FilePanel : UserControl
             }
             var items = item.IsMarked ? GetSelectedOrCurrent() : [item];
             var verb = ShellContextMenu.ShowForItems(hwnd, items.Select(i => i.FullPath).ToList(), (int)screen.X, (int)screen.Y);
-            if (verb == "rename") CommandRequested?.Invoke(this, "Rename");
+            if (verb == "rename") CommandRequested?.Invoke(this, CommandId.Rename);
         }
         catch (Exception ex)
         {
@@ -1153,12 +1154,10 @@ public partial class FilePanel : UserControl
         }
     }
 
-    private void Menu_Click(object sender, RoutedEventArgs e)
-    {
-        var cmd = (string)((MenuItem)sender).Tag;
-        if (cmd == "Open") OpenCurrent();
-        else CommandRequested?.Invoke(this, cmd);
-    }
+    private void MenuOpen_Click(object sender, RoutedEventArgs e) => OpenCurrent();
+
+    private void Menu_Click(object sender, RoutedEventArgs e) =>
+        CommandRequested?.Invoke(this, (CommandId)((MenuItem)sender).Tag);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT { public int X, Y; }
