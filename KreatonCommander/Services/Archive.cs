@@ -147,34 +147,63 @@ public static class Archive
         }
     }
 
-    /// <summary>Extracts entries to a fresh temp folder and returns the top-level paths (for view, open, drag, clipboard).</summary>
-    public static List<string> ExtractToTemp(IReadOnlyList<FileItem> items)
+    /// <summary>
+    /// Extracts entries to a fresh temp folder and returns the top-level paths (for view, open, drag, clipboard).
+    /// After an error or Cancel nothing is left there, so a half unpacked file is never opened.
+    /// </summary>
+    public static List<string> ExtractToTemp(IReadOnlyList<FileItem> items, IProgress<OpProgress>? progress = null,
+        CancellationToken ct = default, string? root = null)
     {
-        var result = new List<string>();
-        if (items.Count == 0 || items[0].ArchiveFile is not { } archive) return result;
-        var tempDir = Path.Combine(TempRoot, Guid.NewGuid().ToString("N")[..8]);
+        if (items.Count == 0 || items[0].ArchiveFile is not { } archive) return [];
+        var tempDir = Path.Combine(root ?? TempRoot, Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(tempDir);
-        var names = items.Select(i => i.EntryName!).ToList();
+        try
+        {
+            ExtractTo(tempDir, archive, items.Select(i => i.EntryName!).ToList(), progress, ct);
+            foreach (var i in items.Where(i => i.IsDirectory)) Directory.CreateDirectory(Path.Combine(tempDir, i.Name));
+        }
+        catch
+        {
+            try { SafeFiles.DeleteFolder(tempDir); } catch { /* the first error is the one to report */ }
+            throw;
+        }
+        return items.Select(i => Path.Combine(tempDir, i.Name)).ToList();
+    }
+
+    private static void ExtractTo(string tempDir, string archive, List<string> names, IProgress<OpProgress>? progress, CancellationToken ct)
+    {
         string baseInner = names[0][..(names[0].TrimEnd('/').LastIndexOf('/') + 1)];
+        long total = Math.Max(1, MeasureEntries(archive, names)), done = 0;
+        var buffer = new byte[1024 * 1024];
+        var clock = System.Diagnostics.Stopwatch.StartNew();
 
         using var zip = ZipFile.OpenRead(archive);
         foreach (var entry in zip.Entries)
         {
+            ct.ThrowIfCancellationRequested();
             var name = Normalize(entry.FullName);
             if (!Matches(name, names)) continue;
             var dst = SafeTarget(tempDir, name[baseInner.Length..]);
             if (dst == null) continue;
             if (name.EndsWith('/')) { Directory.CreateDirectory(dst); continue; }
             Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
-            entry.ExtractToFile(dst, overwrite: true);
+            progress?.Report(new OpProgress(name, (double)done / total));
+            using (var input = entry.Open())
+            using (var output = new FileStream(dst, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                int n;
+                while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    output.Write(buffer, 0, n);
+                    done += n;
+                    if (clock.ElapsedMilliseconds < 50) continue;
+                    clock.Restart();
+                    progress?.Report(new OpProgress(name, (double)done / total));
+                }
+            }
+            File.SetLastWriteTime(dst, entry.LastWriteTime.LocalDateTime);
         }
-        foreach (var i in items)
-        {
-            var p = Path.Combine(tempDir, i.Name);
-            if (i.IsDirectory) Directory.CreateDirectory(p);
-            result.Add(p);
-        }
-        return result;
     }
 
     /// <summary>Resolves a relative entry path under a target folder, refusing paths that escape it ("zip slip").</summary>

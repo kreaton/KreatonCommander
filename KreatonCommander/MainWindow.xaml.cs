@@ -79,6 +79,7 @@ public partial class MainWindow : Window
         _showHiddenMenu!.IsChecked = _settings.ShowHidden;
         foreach (var p in new[] { LeftPanel, RightPanel })
         {
+            p.Operations = _operations;
             p.ShowHidden = _settings.ShowHidden;
             p.ApplyListFont(_settings.ListFontFamily, _settings.ListFontSize, _settings.ListLineSpacing);
             p.PanelActivated += (s, _) => SetActive((FilePanel)s!);
@@ -297,8 +298,8 @@ public partial class MainWindow : Window
 #pragma warning disable CS8524 // a number that isn't a command: can't happen
         return id switch
         {
-            CommandId.View => Do(ViewCurrent),
-            CommandId.Edit => Do(EditCurrent),
+            CommandId.View => ViewCurrentAsync(),
+            CommandId.Edit => EditCurrentAsync(),
             CommandId.Copy => CopyMoveAsync(move: false),
             CommandId.Pack => PackAsync(),
             CommandId.Move => CopyMoveAsync(move: true),
@@ -319,7 +320,7 @@ public partial class MainWindow : Window
             CommandId.Filter => Do(_active.ShowFilter),
             CommandId.Sync => SyncPanelsAsync(compareOnly: false),
             CommandId.CompareFolders => SyncPanelsAsync(compareOnly: true),
-            CommandId.CompareFiles => Do(CompareFiles),
+            CommandId.CompareFiles => CompareFilesAsync(),
             CommandId.DriveActive => Do(_active.OpenDriveList),
             CommandId.DriveLeft => Do(LeftPanel.OpenDriveList),
             CommandId.DriveRight => Do(RightPanel.OpenDriveList),
@@ -330,8 +331,8 @@ public partial class MainWindow : Window
             CommandId.Swap => SwapAsync(),
             CommandId.LeftToRight => RightPanel.NavigateAsync(LeftPanel.CurrentPath, LeftPanel.CurrentItem?.Name, focus: _active == RightPanel),
             CommandId.RightToLeft => LeftPanel.NavigateAsync(RightPanel.CurrentPath, RightPanel.CurrentItem?.Name, focus: _active == LeftPanel),
-            CommandId.ClipCopy => Do(() => ClipboardSet(cut: false)),
-            CommandId.ClipCut => Do(() => ClipboardSet(cut: true)),
+            CommandId.ClipCopy => ClipboardSetAsync(cut: false),
+            CommandId.ClipCut => ClipboardSetAsync(cut: true),
             CommandId.ClipPaste => PasteAsync(),
             CommandId.CopyPath => Do(CopyPathToClipboard),
             CommandId.NameToCmd => Do(() => NameToCommandLine(fullPath: false)),
@@ -431,17 +432,17 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ view / edit / search
 
-    private void ViewCurrent()
+    private async Task ViewCurrentAsync()
     {
         if (_active.CurrentItem is not { IsDirectory: false } it) return;
-        var path = _active.ExtractForUse([it]).FirstOrDefault();
+        var path = (await _active.ExtractForUseAsync([it])).FirstOrDefault();
         if (path != null) new ViewerWindow(path).Show();
     }
 
-    private void EditCurrent()
+    private async Task EditCurrentAsync()
     {
         if (_active.CurrentItem is not { IsDirectory: false } it) return;
-        var path = _active.ExtractForUse([it]).FirstOrDefault(); // archive entries: a temporary copy
+        var path = (await _active.ExtractForUseAsync([it])).FirstOrDefault(); // archive entries: a temporary copy
         if (path != null) Start(_settings.Editor, $"\"{path}\"", _active.RealFolder);
     }
 
@@ -779,7 +780,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Compares the file selected in the left panel with the one selected in the right panel.</summary>
-    private void CompareFiles()
+    private async Task CompareFilesAsync()
     {
         var left = SingleFile(LeftPanel, "left");
         if (left == null) return;
@@ -787,9 +788,10 @@ public partial class MainWindow : Window
         if (right == null) return;
 
         // Files inside a zip are extracted to a temporary folder first
-        var leftPath = LeftPanel.ExtractForUse([left]).FirstOrDefault();
-        var rightPath = RightPanel.ExtractForUse([right]).FirstOrDefault();
-        if (leftPath == null || rightPath == null) return;
+        var leftPath = (await LeftPanel.ExtractForUseAsync([left])).FirstOrDefault();
+        if (leftPath == null) return;
+        var rightPath = (await RightPanel.ExtractForUseAsync([right])).FirstOrDefault();
+        if (rightPath == null) return;
         new CompareWindow(leftPath, rightPath, left.FullPath, right.FullPath) { Owner = this }.Show();
     }
 
@@ -856,12 +858,12 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ clipboard
 
-    private void ClipboardSet(bool cut)
+    private async Task ClipboardSetAsync(bool cut)
     {
         var items = _active.GetSelectedOrCurrent();
         if (items.Count == 0) return;
         if (cut && WarnIfArchive(_active)) return;
-        var paths = _active.ExtractForUse(items);
+        var paths = await _active.ExtractForUseAsync(items);
         if (paths.Count == 0) return;
         var files = new StringCollection();
         files.AddRange(paths.ToArray());

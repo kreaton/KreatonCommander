@@ -763,14 +763,19 @@ public partial class FilePanel : UserControl
 
         if (it.IsArchiveEntry)
         {
-            var temp = ExtractForUse([it]);
-            if (temp.Count == 0) return;
-            if (!shellOpen && Archive.IsArchive(temp[0])) _ = NavigateAsync(temp[0], focus: true);
-            else ShellOpen(temp[0]);
+            _ = OpenArchiveEntryAsync(it, shellOpen);
             return;
         }
         if (!shellOpen && Archive.IsArchive(it.FullPath)) _ = NavigateAsync(it.FullPath, focus: true);
         else ShellOpen(it.FullPath);
+    }
+
+    private async Task OpenArchiveEntryAsync(FileItem entry, bool shellOpen)
+    {
+        var temp = await ExtractForUseAsync([entry]);
+        if (temp.Count == 0) return;
+        if (!shellOpen && Archive.IsArchive(temp[0])) await NavigateAsync(temp[0], focus: true);
+        else ShellOpen(temp[0]);
     }
 
     public void GoUp()
@@ -780,8 +785,37 @@ public partial class FilePanel : UserControl
         _ = NavigateAsync(parent, Path.GetFileName(CurrentPath), true);
     }
 
-    /// <summary>Extracts archive items to a temp folder; shows errors. Real files are returned as they are.</summary>
-    public List<string> ExtractForUse(IReadOnlyList<FileItem> items)
+    /// <summary>From this size on, unpacking gets a progress window instead of a wait cursor.</summary>
+    private const long LargeExtract = 32 << 20;
+
+    /// <summary>Runs work in the background with a progress window; set by the main window.</summary>
+    internal OperationRunner? Operations { get; set; }
+
+    /// <summary>
+    /// Real files as they are; archive items unpacked to a temp folder. Large ones are unpacked in the background with a
+    /// progress window. Shows errors; returns nothing after an error or Cancel.
+    /// </summary>
+    public async Task<List<string>> ExtractForUseAsync(IReadOnlyList<FileItem> items)
+    {
+        if (Operations == null || !IsLargeExtract(items)) return ExtractForUse(items);
+        List<string> paths = [];
+        await Operations.RunAsync("Unpacking", (dlg, progress) => paths = Archive.ExtractToTemp(items, progress, dlg.Token));
+        if (_isActive) FocusList();   // the window was locked meanwhile
+        return paths;
+    }
+
+    private static bool IsLargeExtract(IReadOnlyList<FileItem> items)
+    {
+        if (items.Count == 0 || items[0].ArchiveFile is not { } archive) return false;
+        try { return Archive.MeasureEntries(archive, items.Select(i => i.EntryName!).ToList()) >= LargeExtract; }
+        catch (Exception) { return false; }   // extracting it shows the error
+    }
+
+    /// <summary>
+    /// The same, but it blocks the window until everything is unpacked: for dragging, where Windows needs the files while
+    /// the mouse button is down.
+    /// </summary>
+    private List<string> ExtractForUse(IReadOnlyList<FileItem> items)
     {
         if (items.Count == 0) return [];
         if (!items[0].IsArchiveEntry) return items.Select(i => i.FullPath).ToList();
