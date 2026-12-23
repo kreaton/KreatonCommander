@@ -1,0 +1,91 @@
+namespace KreatonCommander.Services;
+
+/// <summary>
+/// The parts of copying and deleting where a mistake costs data, shared by everything that writes or deletes files:
+/// a target is only replaced by a finished file, and folder links are never followed when deleting.
+/// </summary>
+public static class SafeFiles
+{
+    /// <summary>
+    /// A symbolic link or junction: a folder or file that is really somewhere else. Cloud files and folders are
+    /// reparse points too, but they are not links.
+    /// </summary>
+    public static bool IsLink(string path)
+    {
+        var attr = File.GetAttributes(path);
+        return (attr & FileAttributes.ReparsePoint) != 0 && CloudFiles.Of(path, attr) == CloudState.None;
+    }
+
+    /// <summary>
+    /// Creates or replaces <paramref name="dst"/>: <paramref name="write"/> writes a temporary file next to it, which
+    /// takes the target's name only when it is complete. After an error or Cancel an existing target is unchanged.
+    /// </summary>
+    /// <param name="src">The file being copied, or null when the contents come from somewhere else (a zip).</param>
+    public static void Replace(string? src, string dst, Action<string> write)
+    {
+        if (File.Exists(dst))
+        {
+            // A link to a file stays a link: replace the file it points to
+            if (IsLink(dst) && File.ResolveLinkTarget(dst, returnFinalTarget: true) is { Exists: true } real) dst = real.FullName;
+
+            // Find out before copying whether the target may be written. With the source held open this also refuses a
+            // target that is the source itself under another path (subst, network share), which a move would then delete.
+            using var held = src == null ? null : new FileStream(src, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var probe = new FileStream(dst, FileMode.Open, FileAccess.Write, FileShare.None);
+        }
+
+        var temp = Path.Combine(Path.GetDirectoryName(dst)!, $"~kc-{Guid.NewGuid():N}.partial");
+        try
+        {
+            write(temp);
+            File.Move(temp, dst, overwrite: true);
+        }
+        catch
+        {
+            try { if (File.Exists(temp)) DeleteFile(temp); } catch { /* the first error is the one to report */ }
+            throw;
+        }
+    }
+
+    public static void ClearReadOnly(string path)
+    {
+        var attr = File.GetAttributes(path);
+        if ((attr & FileAttributes.ReadOnly) != 0)
+            File.SetAttributes(path, attr & ~FileAttributes.ReadOnly);
+    }
+
+    /// <summary>Deletes a file for good, also a read-only one.</summary>
+    public static void DeleteFile(string path)
+    {
+        ClearReadOnly(path);
+        File.Delete(path);
+    }
+
+    /// <summary>
+    /// Deletes a folder and everything in it for good. A folder link is removed itself; what it points to is not touched.
+    /// Deletes as much as it can, then throws the first error.
+    /// </summary>
+    public static void DeleteFolder(string path)
+    {
+        if (IsLink(path))
+        {
+            Directory.Delete(path, recursive: false);
+            return;
+        }
+
+        Exception? first = null;
+        var all = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false };
+        foreach (var e in new DirectoryInfo(path).EnumerateFileSystemInfos("*", all).ToList())
+        {
+            try
+            {
+                if (e is DirectoryInfo) DeleteFolder(e.FullName);
+                else DeleteFile(e.FullName);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { first ??= ex; }
+        }
+        if (first != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(first);
+        ClearReadOnly(path);
+        Directory.Delete(path, recursive: false);
+    }
+}

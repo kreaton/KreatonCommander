@@ -1,7 +1,7 @@
 
 namespace KreatonCommander.Services;
 
-public enum SyncKind { NewFolder, Copy, Update, Delete, NewerInTarget, Skipped }
+public enum SyncKind { NewFolder, Copy, Update, Delete, NewerInTarget, Skipped, Unreadable }
 
 /// <summary>One step of a sync. <see cref="Relative"/> is the path below the source and target folders.</summary>
 public sealed record SyncAction(SyncKind Kind, string Relative, bool IsDirectory, long Bytes, int Files)
@@ -13,6 +13,7 @@ public sealed record SyncAction(SyncKind Kind, string Relative, bool IsDirectory
         SyncKind.Update => "Update",
         SyncKind.Delete => IsDirectory ? "Delete folder" : "Delete",
         SyncKind.NewerInTarget => "Newer in target (left alone)",
+        SyncKind.Unreadable => "Can't be read (left alone)",
         _ => "Skipped (link)",
     };
 
@@ -24,6 +25,7 @@ public sealed record SyncAction(SyncKind Kind, string Relative, bool IsDirectory
         SyncKind.Update => "Newer in source",
         SyncKind.Delete => IsDirectory ? "Folder only in target" : "Only in target",
         SyncKind.NewerInTarget => "Newer in target",
+        SyncKind.Unreadable => "Can't be read (not compared)",
         _ => "Folder link (not compared)",
     };
 
@@ -36,13 +38,14 @@ public sealed record SyncAction(SyncKind Kind, string Relative, bool IsDirectory
 /// Makes a target folder a copy of a source folder (with its subfolders, or only the files directly in it):
 /// copies new files, updates files that are older in the target, and deletes what is only in the target. <see cref="Compare"/> only looks;
 /// <see cref="Execute"/> changes the target. Folder links (junctions, symlinks) are never followed or deleted.
+/// A folder that can't be read on either side is left alone with all that is in it: not seeing a file doesn't mean it is gone.
 /// </summary>
 public sealed class FolderSync
 {
     /// <summary>FAT and network drives store times with 2-second steps; closer than this counts as the same.</summary>
     private static readonly TimeSpan TimeTolerance = TimeSpan.FromSeconds(2);
 
-    private static readonly EnumerationOptions Entries = new() { IgnoreInaccessible = true, AttributesToSkip = 0 };
+    private static readonly EnumerationOptions Entries = new() { IgnoreInaccessible = false, AttributesToSkip = 0 };
 
     public string Source { get; }
     public string Target { get; }
@@ -88,8 +91,7 @@ public sealed class FolderSync
     {
         ct.ThrowIfCancellationRequested();
         progress.Report(new OpProgress(Path.Combine(Source, rel), 0));
-        var src = ListFolder(Path.Combine(Source, rel));
-        var dst = ListFolder(Path.Combine(Target, rel));
+        if (ListFolder(Source, rel) is not { } src || ListFolder(Target, rel) is not { } dst) return;
 
         foreach (var (name, s) in src.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
         {
@@ -107,9 +109,8 @@ public sealed class FolderSync
 
             if (s is DirectoryInfo)
             {
-                if (d is FileInfo) Actions.Add(DeleteAction(childRel, d));   // a file where the folder should be
-                if (d is not DirectoryInfo) AddNewFolder(childRel, (DirectoryInfo)s, ct);
-                else CompareFolder(childRel, progress, ct);
+                if (d is DirectoryInfo) CompareFolder(childRel, progress, ct);
+                else if (AddNewFolder(childRel, ct) && d is FileInfo) Actions.Add(DeleteAction(childRel, d));   // a file where the folder should be
             }
             else
             {
@@ -134,18 +135,20 @@ public sealed class FolderSync
         }
     }
 
-    /// <summary>A folder only in the source: create it, then copy everything in it.</summary>
-    private void AddNewFolder(string rel, DirectoryInfo dir, CancellationToken ct)
+    /// <summary>A folder only in the source: create it, then copy everything in it. False when it can't be read.</summary>
+    private bool AddNewFolder(string rel, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        if (ListFolder(Source, rel) is not { } entries) return false;
         Actions.Add(new SyncAction(SyncKind.NewFolder, rel, true, 0, 0));
-        foreach (var e in dir.EnumerateFileSystemInfos("*", Entries).OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase))
+        foreach (var e in entries.Values.OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase))
         {
             var childRel = Path.Combine(rel, e.Name);
             if (IsLink(e)) Actions.Add(new SyncAction(SyncKind.Skipped, childRel, true, 0, 0));
-            else if (e is DirectoryInfo sub) AddNewFolder(childRel, sub, ct);
+            else if (e is DirectoryInfo) AddNewFolder(childRel, ct);
             else Actions.Add(new SyncAction(SyncKind.Copy, childRel, false, ((FileInfo)e).Length, 1));
         }
+        return true;
     }
 
     private static SyncAction DeleteAction(string rel, FileSystemInfo info)
@@ -166,12 +169,29 @@ public sealed class FolderSync
         return new SyncAction(SyncKind.Delete, rel, true, bytes, files);
     }
 
-    private static Dictionary<string, FileSystemInfo> ListFolder(string path)
+    /// <summary>
+    /// What is in a folder, or null when it can't be read: then it is noted as such, never taken for empty (everything
+    /// in the target would be deleted). Throws when the source or target folder itself can't be read or has gone.
+    /// </summary>
+    private Dictionary<string, FileSystemInfo>? ListFolder(string root, string rel)
     {
-        var map = new Dictionary<string, FileSystemInfo>(StringComparer.OrdinalIgnoreCase);
-        if (!Directory.Exists(path)) return map;
-        foreach (var e in new DirectoryInfo(path).EnumerateFileSystemInfos("*", Entries)) map[e.Name] = e;
-        return map;
+        try
+        {
+            var map = new Dictionary<string, FileSystemInfo>(StringComparer.OrdinalIgnoreCase);
+            foreach (var e in new DirectoryInfo(Path.Combine(root, rel)).EnumerateFileSystemInfos("*", Entries)) map[e.Name] = e;
+            return map;
+        }
+        catch (Exception ex) when (rel.Length > 0 && ex is (IOException or UnauthorizedAccessException))
+        {
+            RequireFolder(root);
+            Actions.Add(new SyncAction(SyncKind.Unreadable, rel, true, 0, 0));
+            return null;
+        }
+    }
+
+    private static void RequireFolder(string root)
+    {
+        if (!Directory.Exists(root)) throw new DirectoryNotFoundException($"The folder can't be reached any more:\n{root}");
     }
 
     private static bool IsLink(FileSystemInfo e) =>
@@ -195,6 +215,7 @@ public sealed class FolderSync
         foreach (var a in steps)
         {
             ct.ThrowIfCancellationRequested();
+            if (a.Kind == SyncKind.Delete) RequireFolder(Source);   // never delete to match a source that has gone
             var src = Path.Combine(Source, a.Relative);
             var dst = Path.Combine(Target, a.Relative);
             progress.Report(new OpProgress($"{a.KindText}: {a.Relative}", total > 0 ? done / total : 0));
@@ -210,13 +231,9 @@ public sealed class FolderSync
                         break;
                     default:
                         Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
-                        if (File.Exists(dst))
-                        {
-                            var attr = File.GetAttributes(dst);
-                            if (attr.HasFlag(FileAttributes.ReadOnly)) File.SetAttributes(dst, attr & ~FileAttributes.ReadOnly);
-                        }
+                        if (File.Exists(dst)) SafeFiles.ClearReadOnly(dst);
                         using (CloudFiles.FreeAfterReading(src))   // an online-only source goes back to online-only
-                            File.Copy(src, dst, overwrite: true);   // keeps the source's last-write time
+                            SafeFiles.Replace(src, dst, temp => File.Copy(src, temp));   // keeps the source's last-write time
                         CloudFiles.ClearPinMarks(dst);
                         break;
                 }
@@ -243,18 +260,7 @@ public sealed class FolderSync
             RecycleBin.Send(path);   // errors become the sync's error list, no Windows dialog in between
             return;
         }
-        if (isDirectory)
-        {
-            foreach (var f in new DirectoryInfo(path).EnumerateFiles("*", new EnumerationOptions
-                     { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 }))
-                if (f.IsReadOnly) f.IsReadOnly = false;
-            Directory.Delete(path, recursive: true);
-        }
-        else
-        {
-            var attr = File.GetAttributes(path);
-            if (attr.HasFlag(FileAttributes.ReadOnly)) File.SetAttributes(path, attr & ~FileAttributes.ReadOnly);
-            File.Delete(path);
-        }
+        if (isDirectory) SafeFiles.DeleteFolder(path);
+        else SafeFiles.DeleteFile(path);
     }
 }

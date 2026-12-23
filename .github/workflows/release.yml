@@ -28,7 +28,7 @@ jobs:
       - name: Install vpk
         run: dotnet tool install -g vpk --version 1.3.39-g8d2844f
 
-      - name: Build, pack and publish
+      - name: Test, build, pack and publish
         shell: pwsh
         run: ./KreatonCommander/BuildRelease.ps1
         env:

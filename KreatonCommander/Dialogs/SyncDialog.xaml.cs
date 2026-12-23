@@ -45,6 +45,8 @@ public partial class SyncDialog : Window
             deletes.Count > 0 ? Fmt.Human(deletes.Sum(x => x.Bytes)) : "", deletes.Count > 0 ? "#C92A2A" : "#2F7D32");
         if (newer > 0) Line("Newer in the target – left alone", $"{newer}", "", "#9A6700");
         if (skipped > 0) Line("Folder links – not followed, left alone", $"{skipped}", "", "#5B6475");
+        if (a.Count(x => x.Kind == SyncKind.Unreadable) is > 0 and var unreadable)
+            Line("Folders that can't be read, left alone", $"{unreadable}", "", "#C92A2A");
 
         if (deletes.Count > 0)
         {
@@ -88,6 +90,8 @@ public partial class SyncDialog : Window
         Line("Only in the target", $"{onlyTarget.Sum(x => x.Files)} file(s)" + (onlyTarget.Any(x => x.IsDirectory) ? $", {onlyTarget.Count(x => x.IsDirectory)} folder(s)" : ""),
             onlyTarget.Count > 0 ? Fmt.Human(onlyTarget.Sum(x => x.Bytes)) : "", "#C92A2A");
         if (links > 0) Line("Folder links – not compared", $"{links}", "", "#5B6475");
+        if (a.Count(x => x.Kind == SyncKind.Unreadable) is > 0 and var unreadable)
+            Line("Folders that can't be read, not compared", $"{unreadable}", "", "#C92A2A");
 
         RecycleBox.Visibility = Visibility.Collapsed;
         ListTitle.Text = "All differences";

@@ -1,5 +1,5 @@
 # BuildRelease.ps1
-# Builds the next version, packs it with Velopack and publishes it as a GitHub release.
+# Runs the tests, builds the next version, packs it with Velopack and publishes it as a GitHub release.
 # GitHub Actions runs this on every push to main (.github/workflows/release.yml).
 #   .\BuildRelease.ps1             build, pack and upload
 #   .\BuildRelease.ps1 -LocalOnly  build and pack into .\Releases only
@@ -16,6 +16,11 @@ $AppName = "KreatonCommander"
 $RepoUrl = "https://github.com/kreaton/KreatonCommander"
 $PublishDir = ".\publish"
 $ReleasesDir = ".\Releases"
+
+# Nothing is built or published unless every test passes
+Write-Host "Running the tests"
+dotnet test ..\KreatonCommander.Tests -c Release
+if ($LASTEXITCODE -ne 0) { throw "The tests failed: nothing was released" }
 
 # Major.Minor and the pre-release label ("beta") come from Directory.Build.props.
 # While there is a label, releases are GitHub pre-releases, so vpk must look at those too.

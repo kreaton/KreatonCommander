@@ -841,8 +841,10 @@ public partial class MainWindow : Window
         if (!sync.HasChanges)
         {
             var leftAlone = sync.Actions.Count(a => a.Kind == SyncKind.NewerInTarget);
+            var unreadable = sync.Actions.Count(a => a.Kind == SyncKind.Unreadable);
             MessageBox.Show(this,
-                (subfolders ? "The folders are already in sync." : "The files in the folders are already in sync.") +
+                (unreadable > 0 ? $"Nothing to synchronize, but {unreadable} folder(s) couldn't be read and were not compared."
+                    : subfolders ? "The folders are already in sync." : "The files in the folders are already in sync.") +
                 (leftAlone > 0 ? $"\n\n{leftAlone} file(s) are newer in the target and were left alone." : ""),
                 "Synchronize", MessageBoxButton.OK, MessageBoxImage.Information);
             return;

@@ -157,6 +157,12 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
     {
         try
         {
+            // Copying a chosen link copies what is in it. Moving would take the files away from the folder it points to.
+            if (move && SafeFiles.IsLink(src))
+            {
+                Errors.Add($"{src}: not moved (junction / symbolic link)");
+                return;
+            }
             Directory.CreateDirectory(dst);
             foreach (var file in Directory.EnumerateFiles(src))
             {
@@ -166,7 +172,7 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
             foreach (var dir in Directory.EnumerateDirectories(src))
             {
                 ct.ThrowIfCancellationRequested();
-                if ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0)
+                if (SafeFiles.IsLink(dir))
                 {
                     Errors.Add($"{dir}: skipped (junction / symbolic link)");
                     continue;
@@ -225,54 +231,47 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
         // An online-only cloud file is downloaded to be copied; when it stays (copy), free it up again
         using (move ? default : CloudFiles.FreeAfterReading(src))
         {
-            if (length < StreamCopyThreshold)
+            // Written beside the target and renamed when complete: Cancel or an error leaves an existing target as it was
+            SafeFiles.Replace(src, dst, temp =>
             {
-                File.Copy(src, dst, overwrite: true);
-                _doneBytes += length;
-            }
-            else
-            {
-                StreamCopy(src, dst, ct);
-            }
+                if (length < StreamCopyThreshold)
+                {
+                    File.Copy(src, temp);
+                    _doneBytes += length;
+                }
+                else
+                {
+                    StreamCopy(src, temp, ct);
+                }
+            });
         }
         CloudFiles.ClearPinMarks(dst);
 
-        if (move)
-        {
-            ClearReadOnly(src);
-            File.Delete(src);
-        }
+        if (move) SafeFiles.DeleteFile(src);
         Report(src);
     }
 
     private void StreamCopy(string src, string dst, CancellationToken ct)
     {
         var buffer = new byte[1024 * 1024];
-        try
+        using (var input = new FileStream(src, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1, FileOptions.SequentialScan))
+        using (var output = new FileStream(dst, FileMode.Create, FileAccess.Write, FileShare.None, 1))
         {
-            using (var input = new FileStream(src, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1, FileOptions.SequentialScan))
-            using (var output = new FileStream(dst, FileMode.Create, FileAccess.Write, FileShare.None, 1))
+            output.SetLength(input.Length);
+            int n;
+            while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
             {
-                output.SetLength(input.Length);
-                int n;
-                while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    output.Write(buffer, 0, n);
-                    _doneBytes += n;
-                    Report(src);
-                }
+                ct.ThrowIfCancellationRequested();
+                output.Write(buffer, 0, n);
+                _doneBytes += n;
+                Report(src);
             }
-            var fi = new FileInfo(src);
-            File.SetCreationTimeUtc(dst, fi.CreationTimeUtc);
-            File.SetLastWriteTimeUtc(dst, fi.LastWriteTimeUtc);
-            File.SetAttributes(dst, fi.Attributes);
+            output.SetLength(output.Position);   // the source may have become shorter meanwhile
         }
-        catch (OperationCanceledException)
-        {
-            try { File.Delete(dst); } catch { }
-            throw;
-        }
+        var fi = new FileInfo(src);
+        File.SetCreationTimeUtc(dst, fi.CreationTimeUtc);
+        File.SetLastWriteTimeUtc(dst, fi.LastWriteTimeUtc);
+        File.SetAttributes(dst, fi.Attributes);
     }
 
     /// <summary>False when the user chose to skip an existing target. Throws on Cancel.
@@ -301,7 +300,7 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
             var d = new FileInfo(dst);
             if (d.LastWriteTimeUtc >= s.LastWriteTimeUtc && d.Length != s.Length) return false;
         }
-        ClearReadOnly(dst);
+        SafeFiles.ClearReadOnly(dst);
         return true;
     }
 
@@ -345,31 +344,27 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
                 Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
                 Report(display);
                 if (!ShouldWrite(display, ref dst)) { _doneBytes += entry.Length; continue; }
-                using (var input = entry.Open())
-                using (var output = new FileStream(dst, FileMode.Create, FileAccess.Write, FileShare.None))
+                SafeFiles.Replace(null, dst, temp =>
                 {
-                    int n;
-                    while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
+                    using (var input = entry.Open())
+                    using (var output = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
                     {
-                        ct.ThrowIfCancellationRequested();
-                        output.Write(buffer, 0, n);
-                        _doneBytes += n;
-                        Report(display);
+                        int n;
+                        while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
+                        {
+                            ct.ThrowIfCancellationRequested();
+                            output.Write(buffer, 0, n);
+                            _doneBytes += n;
+                            Report(display);
+                        }
                     }
-                }
-                File.SetLastWriteTime(dst, entry.LastWriteTime.LocalDateTime);
+                    File.SetLastWriteTime(temp, entry.LastWriteTime.LocalDateTime);
+                });
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) { Errors.Add($"{display}: {ex.Message}"); }
         }
         Report("Done", true);
-    }
-
-    private static void ClearReadOnly(string path)
-    {
-        var attr = File.GetAttributes(path);
-        if ((attr & FileAttributes.ReadOnly) != 0)
-            File.SetAttributes(path, attr & ~FileAttributes.ReadOnly);
     }
 
     // ------------------------------------------------------------------ delete
@@ -479,16 +474,7 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
     /// <summary>Deletes without the Recycle Bin. Works on online-only cloud files without downloading them.</summary>
     private static void DeletePermanently(string path, bool isDir)
     {
-        if (isDir)
-        {
-            foreach (var f in new DirectoryInfo(path).EnumerateFiles("*", AllEntries))
-                if (f.IsReadOnly) f.IsReadOnly = false;
-            Directory.Delete(path, recursive: true);
-        }
-        else
-        {
-            ClearReadOnly(path);
-            File.Delete(path);
-        }
+        if (isDir) SafeFiles.DeleteFolder(path);
+        else SafeFiles.DeleteFile(path);
     }
 }
