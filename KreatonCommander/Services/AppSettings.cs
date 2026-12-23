@@ -107,29 +107,69 @@ public sealed class AppSettings
     public IEnumerable<FolderVisit> MostUsed(int count) =>
         FolderVisits.OrderByDescending(f => f.Count).ThenByDescending(f => f.LastVisit).Take(count);
 
-    private static string FilePath => System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "KreatonCommander", "settings.json");
+    /// <summary>%AppData%\KreatonCommander: the settings and the log.</summary>
+    public static string DataFolder { get; } = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "KreatonCommander");
+
+    private static string FilePath => System.IO.Path.Combine(DataFolder, "settings.json");
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
-    public static AppSettings Load()
+    public static AppSettings Load() => LoadFrom(FilePath);
+
+    /// <summary>
+    /// Reads the settings; from the backup when the file is damaged or gone. A damaged file is kept as settings.damaged.json,
+    /// so the next save doesn't make it the backup.
+    /// </summary>
+    public static AppSettings LoadFrom(string file)
     {
         try
         {
-            if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+            if (Read(file) is { } settings) return settings;
         }
-        catch { /* corrupt settings: start fresh */ }
-        return new AppSettings();
+        catch (JsonException ex)
+        {
+            Log.Error("The settings file is damaged; using the backup", ex);
+            try { File.Move(file, System.IO.Path.ChangeExtension(file, ".damaged.json"), overwrite: true); }
+            catch (Exception move) { Log.Error("Couldn't set the damaged settings file aside", move); }
+        }
+        catch (Exception ex) { Log.Error("Couldn't read the settings; using the backup", ex); }
+
+        try { return Read(BackupOf(file)) ?? new AppSettings(); }
+        catch (Exception ex)
+        {
+            Log.Error("Couldn't read the backup of the settings either; starting with the standard ones", ex);
+            return new AppSettings();
+        }
     }
+
+    /// <summary>The settings in a file, or null when it doesn't exist.</summary>
+    private static AppSettings? Read(string file) => !File.Exists(file) ? null
+        : JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(file)) ?? throw new JsonException("The file holds no settings.");
+
+    private static string BackupOf(string file) => System.IO.Path.ChangeExtension(file, ".backup.json");
 
     public void Save()
     {
+        try { SaveTo(FilePath); }
+        catch (Exception ex) { Log.Error("Couldn't save the settings", ex); }   // not fatal
+    }
+
+    /// <summary>Saves the settings and keeps the ones before as a backup. Both files are only ever replaced by a finished one.</summary>
+    public void SaveTo(string file)
+    {
+        var json = JsonSerializer.SerializeToUtf8Bytes(this, JsonOptions);
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file)!);
         try
         {
-            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, JsonOptions));
+            if (File.Exists(file)) SafeFiles.Replace(null, BackupOf(file), temp => File.Copy(file, temp));
         }
-        catch { /* not fatal */ }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Error("Couldn't back up the settings", ex); }
+        SafeFiles.Replace(null, file, temp =>
+        {
+            using var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write);
+            stream.Write(json);
+            stream.Flush(flushToDisk: true);   // on the disk before it takes the name, also when the power goes
+        });
     }
 }

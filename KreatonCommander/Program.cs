@@ -19,8 +19,12 @@ internal static class Program
             Services.GlobalHotkey.ActivateRunningCopy())
             return;
 
+        Services.Log.Start(Path.Combine(Services.AppSettings.DataFolder, "log.txt"));
+
         // Check GitHub for a newer version in the background; the main window asks before installing it.
         BackgroundUpdate.Start(BuildInfo.RepoUrl, prerelease: BuildInfo.IsPreRelease);
+
+        _ = Task.Run(() => Services.Archive.CleanTemp(TimeSpan.FromDays(7)));
 
         var app = new App();
         app.Run(new MainWindow());

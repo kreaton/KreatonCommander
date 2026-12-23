@@ -122,12 +122,37 @@ public static class Archive
         return false;
     }
 
+    private static string TempRoot => Path.Combine(Path.GetTempPath(), "KreatonCommander");
+
+    /// <summary>
+    /// Deletes the temporary copies made for viewing, editing or dragging files out of a zip, when nothing in them has
+    /// changed for <paramref name="age"/>. Only folders named the way <see cref="ExtractToTemp"/> does.
+    /// </summary>
+    public static void CleanTemp(TimeSpan age, string? root = null)
+    {
+        root ??= TempRoot;
+        if (!Directory.Exists(root)) return;
+        var limit = DateTime.UtcNow - age;
+        foreach (var dir in new DirectoryInfo(root).EnumerateDirectories().ToList())
+        {
+            if (dir.Name.Length != 8 || !dir.Name.All(char.IsAsciiHexDigitLower) || SafeFiles.IsLink(dir)) continue;
+            try
+            {
+                // A file from a zip has the date it has in there, so its creation counts too
+                if (dir.CreationTimeUtc > limit || dir.LastWriteTimeUtc > limit ||
+                    SafeFiles.FilesIn(dir.FullName).Any(f => f.CreationTimeUtc > limit || f.LastWriteTimeUtc > limit)) continue;
+                SafeFiles.DeleteFolder(dir.FullName);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // in use: next time
+        }
+    }
+
     /// <summary>Extracts entries to a fresh temp folder and returns the top-level paths (for view, open, drag, clipboard).</summary>
     public static List<string> ExtractToTemp(IReadOnlyList<FileItem> items)
     {
         var result = new List<string>();
         if (items.Count == 0 || items[0].ArchiveFile is not { } archive) return result;
-        var tempDir = Path.Combine(Path.GetTempPath(), "KreatonCommander", Guid.NewGuid().ToString("N")[..8]);
+        var tempDir = Path.Combine(TempRoot, Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(tempDir);
         var names = items.Select(i => i.EntryName!).ToList();
         string baseInner = names[0][..(names[0].TrimEnd('/').LastIndexOf('/') + 1)];

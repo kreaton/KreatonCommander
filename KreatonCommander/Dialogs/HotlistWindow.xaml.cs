@@ -339,10 +339,16 @@ public partial class HotlistWindow : Window
 
     private void Window_Deactivated(object? sender, EventArgs e) => CloseList();
 
+    /// <summary>Also for Alt+F4: closing deactivates the window, which must not close it once more.</summary>
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        _closing = true;
+        base.OnClosing(e);
+    }
+
     private void CloseList()
     {
         if (_closing) return;
-        _closing = true;
         Close();
     }
 }

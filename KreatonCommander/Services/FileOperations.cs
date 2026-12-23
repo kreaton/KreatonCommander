@@ -62,12 +62,19 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
 
     // ------------------------------------------------------------------ copy / move
 
+    private static void RefuseArchive(string target)
+    {
+        if (!Directory.Exists(target) && Archive.TrySplit(target, out _, out _))
+            throw new IOException("Copying into archives is not supported yet.");
+    }
+
     /// <summary>
     /// target: an existing folder (items go inside it), or - for a single source - a new full path (copy as/rename).
     /// For several sources a non-existing target is created as a folder.
     /// </summary>
     public void CopyOrMove(IReadOnlyList<string> sources, string target, bool move, CancellationToken ct)
     {
+        RefuseArchive(target);
         bool targetIsDir = Directory.Exists(target) || target.EndsWith(Path.DirectorySeparatorChar) || sources.Count > 1;
         target = Path.TrimEndingDirectorySeparator(target);
 
@@ -324,6 +331,7 @@ public sealed class FileOperations(IProgress<OpProgress> progress, Func<string, 
     public void ExtractFromArchive(string archive, IReadOnlyList<string> entryNames, string baseInner, string targetDir,
         CancellationToken ct)
     {
+        RefuseArchive(targetDir);
         Directory.CreateDirectory(targetDir);
         _totalBytes = Archive.MeasureEntries(archive, entryNames);
         using var zip = System.IO.Compression.ZipFile.OpenRead(archive);

@@ -1,4 +1,6 @@
 using System.IO.Enumeration;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 namespace KreatonCommander.Services;
 
@@ -37,6 +39,29 @@ public static class SafeFiles
             ShouldIncludePredicate = (ref FileSystemEntry e) => !e.IsDirectory,
             ShouldRecursePredicate = NotThroughLinks<FileInfo>,
         };
+
+    /// <summary>
+    /// The disk's own number for a file: the same for every path that leads to it. Null when the file can't be opened or
+    /// the disk doesn't number its files.
+    /// </summary>
+    public static string? IdentityOf(string path)
+    {
+        try
+        {
+            using var file = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            const int fileIdInfo = 18;
+            if (!GetFileInformationByHandleEx(file, fileIdInfo, out var id, Marshal.SizeOf<FileIdInfo>())) return null;
+            return id is { Low: 0, High: 0 } or { Low: ulong.MaxValue } ? null : $"{id.Volume:X}:{id.High:X}:{id.Low:X}";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileIdInfo { public ulong Volume, Low, High; }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetFileInformationByHandleEx(SafeFileHandle file, int infoClass, out FileIdInfo info, int size);
 
     /// <summary>
     /// Creates or replaces <paramref name="dst"/>: <paramref name="write"/> writes a temporary file next to it, which

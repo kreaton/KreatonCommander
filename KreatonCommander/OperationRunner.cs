@@ -64,7 +64,11 @@ internal sealed class OperationRunner(Window owner)
             return WorkResult.Done;
         }
         catch (OperationCanceledException) { return WorkResult.Cancelled; }
-        catch (Exception ex) { error = ex.Message; }
+        catch (Exception ex)
+        {
+            Log.Error($"{title} failed", ex);
+            error = ex.Message;
+        }
         finally { EndWork(dlg); }
         Warn(failed + error);
         return WorkResult.Failed;
@@ -97,6 +101,7 @@ internal sealed class OperationRunner(Window owner)
 
         if (errors.Count > 0)
         {
+            Log.Error($"{title}: {errors.Count} problem(s)\n    " + string.Join("\n    ", errors.Take(200)));
             var shown = string.Join("\n", errors.Take(15));
             if (errors.Count > 15) shown += $"\n... and {errors.Count - 15} more";
             Warn($"{title} {(result == WorkResult.Done ? "finished" : "stopped")} with {errors.Count} problem(s):\n\n{shown}");

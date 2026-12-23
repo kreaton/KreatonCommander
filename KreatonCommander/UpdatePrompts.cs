@@ -102,6 +102,7 @@ internal sealed class UpdatePrompts(Window owner, TextBlock notice, OperationRun
         }
         catch (Exception ex)
         {
+            Services.Log.Error("Update failed", ex);
             MessageBox.Show(window, $"Update failed: {ex.Message}", "Update Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }

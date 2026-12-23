@@ -117,6 +117,8 @@ public partial class FilePanel : UserControl
     private FileSystemWatcher? _watcher;
     private readonly DispatcherTimer _refreshTimer;
     private int _loadVersion;
+    /// <summary>The folder being opened, or the current one.</summary>
+    private string _openingPath = "";
     private string _quickSearch = "";
     private DateTime _quickSearchTime;
     private bool _suppressDriveChange;
@@ -133,14 +135,19 @@ public partial class FilePanel : UserControl
     {
         InitializeComponent();
         _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-        _refreshTimer.Tick += async (_, _) => { _refreshTimer.Stop(); await RefreshAsync(); };
+        _refreshTimer.Tick += async (_, _) =>
+        {
+            if (DriveCombo.IsDropDownOpen) return;   // a refresh would close the open list: try again at the next tick
+            _refreshTimer.Stop();
+            await RefreshAsync();
+        };
         IsKeyboardFocusWithinChanged += (_, e) =>
         {
             if ((bool)e.NewValue) PanelActivated?.Invoke(this, EventArgs.Empty);
         };
         TabStrip.ItemsSource = _tabs;
         IsActive = false;
-        LoadDrives();
+        Dispatcher.InvokeAsync(LoadDrivesAsync);   // once the app runs: before that an await doesn't come back to this thread
     }
 
     /// <summary>Raised when the panel receives keyboard focus.</summary>
@@ -325,10 +332,11 @@ public partial class FilePanel : UserControl
     public async Task BrowseFolderAsync()
     {
         PanelActivated?.Invoke(this, EventArgs.Empty);
+        var folder = RealFolder;
         var dialog = new Microsoft.Win32.OpenFolderDialog
         {
             Title = "Open folder in this panel",
-            InitialDirectory = Directory.Exists(RealFolder) ? RealFolder : "",
+            InitialDirectory = await Task.Run(() => Directory.Exists(folder)) ? folder : "",
         };
         if (dialog.ShowDialog(Window.GetWindow(this)) == true)
             await NavigateAsync(dialog.FolderName, focus: true);
@@ -365,13 +373,26 @@ public partial class FilePanel : UserControl
     {
         var tab = _activeTab;
         if (tab == null) return;
-        int idx = tab.HistoryIndex + delta;
         // Skip folders that are gone (deleted, drive removed).
-        while (idx >= 0 && idx < tab.History.Count && !LocationExists(tab.History[idx]))
+        int from = tab.HistoryIndex;
+        if (from + delta < 0 || from + delta >= tab.History.Count) return;
+        var history = tab.History.ToList();
+        int idx = await Task.Run(() =>
         {
-            tab.History.RemoveAt(idx);
-            if (idx <= tab.HistoryIndex) tab.HistoryIndex--;
-            if (delta < 0) idx--;
+            int i = from + delta;
+            while (i >= 0 && i < history.Count && !DiskCheck.LocationExists(history[i])) i += delta;
+            return i;
+        });
+        if (tab != _activeTab || tab.HistoryIndex != from || !tab.History.SequenceEqual(history)) return;   // went somewhere else meanwhile
+        if (delta < 0)
+        {
+            tab.History.RemoveRange(idx + 1, from - idx - 1);
+            tab.HistoryIndex = idx + 1;
+        }
+        else
+        {
+            tab.History.RemoveRange(from + 1, idx - from - 1);
+            idx = from + 1;
         }
         if (idx < 0 || idx >= tab.History.Count) return;
         string target = tab.History[idx];
@@ -386,17 +407,14 @@ public partial class FilePanel : UserControl
     public async Task RefreshAsync(bool? focus = null)
     {
         if (string.IsNullOrEmpty(CurrentPath)) return;
-        string? path = CurrentPath;
         // Location gone (folder deleted, USB stick pulled): walk up to the nearest existing parent.
-        while (path != null && !LocationExists(path)) path = Path.GetDirectoryName(path);
-        path ??= Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var folder = CurrentPath;
+        var path = await DiskCheck.NearestExistingAsync(folder);
+        if (_openingPath != folder) return;   // another folder is being opened: don't pull the panel back
 
         var marked = _items.Where(i => i.IsMarked).Select(i => i.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         await LoadAsync(path, CurrentItem?.Name, marked, FileGrid.SelectedIndex, focus);
     }
-
-    private static bool LocationExists(string path) =>
-        Directory.Exists(path) || Archive.TrySplit(path, out _, out _);
 
     private sealed record Location(List<FileItem> Items, string? Archive, string Inner);
 
@@ -410,6 +428,7 @@ public partial class FilePanel : UserControl
         {
             full = Path.GetFullPath(path);
             if (full.Length > 3) full = Path.TrimEndingDirectorySeparator(full);
+            _openingPath = full;
             bool showHidden = ShowHidden;
             location = await Task.Run(() => ReadLocation(full, showHidden));
         }
@@ -417,6 +436,7 @@ public partial class FilePanel : UserControl
         {
             if (version == _loadVersion)
             {
+                _openingPath = CurrentPath;
                 PathBox.Text = CurrentPath;
                 MessageBox.Show(Window.GetWindow(this), ex.Message, "Kreaton Commander",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -527,7 +547,28 @@ public partial class FilePanel : UserControl
 
     // ------------------------------------------------------------------ drives
 
-    private void LoadDrives()
+    private int _drivesVersion;
+
+    /// <summary>Reads the drives in the background: a sleeping disk or an empty card reader can take seconds to answer.</summary>
+    private async Task LoadDrivesAsync()
+    {
+        int version = ++_drivesVersion;
+        var drives = await Task.Run(ReadDrives);
+        // Unchanged: keep the list (replacing it while the dropdown opens leaves the dropdown too narrow)
+        if (version != _drivesVersion || DriveCombo.ItemsSource is List<DriveEntry> current && current.SequenceEqual(drives)) return;
+
+        // In the open list the arrow keys may have moved the selection: keep it there
+        var root = DriveCombo is { IsDropDownOpen: true, SelectedItem: DriveEntry selected } ? selected.Root : Path.GetPathRoot(RealFolder);
+        _suppressDriveChange = true;
+        DriveCombo.ItemsSource = drives;
+        DriveCombo.SelectedItem = EntryOf(root);
+        _suppressDriveChange = false;
+    }
+
+    private DriveEntry? EntryOf(string? root) => (DriveCombo.ItemsSource as List<DriveEntry>)?
+        .FirstOrDefault(d => string.Equals(d.Root, root, StringComparison.OrdinalIgnoreCase));
+
+    private static List<DriveEntry> ReadDrives()
     {
         var drives = new List<DriveEntry>();
         foreach (var d in DriveInfo.GetDrives())
@@ -551,41 +592,45 @@ public partial class FilePanel : UserControl
         foreach (var (root, remote) in Network.DisconnectedDrives(known))
             drives.Add(new DriveEntry(root, $"{root.TrimEnd('\\')}  [{remote} – disconnected]", true));
         drives.Sort((a, b) => string.Compare(a.Root, b.Root, StringComparison.OrdinalIgnoreCase));
-
-        // Unchanged: keep the list (replacing it while the dropdown opens leaves the dropdown too narrow)
-        if (DriveCombo.ItemsSource is List<DriveEntry> current && current.SequenceEqual(drives)) return;
-
-        _suppressDriveChange = true;
-        DriveCombo.ItemsSource = drives;
-        _suppressDriveChange = false;
+        return drives;
     }
 
     /// <summary>Re-reads the drive list (USB stick plugged in / removed) and leaves a drive that disappeared.</summary>
     public async Task ReloadDrivesAsync()
     {
-        LoadDrives();
+        await LoadDrivesAsync();
         UpdateDriveCombo();
         var root = Path.GetPathRoot(RealFolder);
-        if (!string.IsNullOrEmpty(root) && !Directory.Exists(root))
+        if (!string.IsNullOrEmpty(root) && !await Task.Run(() => Directory.Exists(root)) &&
+            string.Equals(root, Path.GetPathRoot(RealFolder), StringComparison.OrdinalIgnoreCase))
             await NavigateAsync(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), focus: false);
     }
 
     private void UpdateDriveCombo()
     {
+        var root = Path.GetPathRoot(RealFolder) ?? "";
         _suppressDriveChange = true;
-        try
+        DriveCombo.SelectedItem = EntryOf(root);
+        _suppressDriveChange = false;
+        _ = ShowFreeSpaceAsync(root);
+    }
+
+    private string _freeSpaceRoot = "";
+
+    private async Task ShowFreeSpaceAsync(string root)
+    {
+        if (root != _freeSpaceRoot) FreeSpaceText.Text = "";   // not the other drive's numbers while this one is asked
+        _freeSpaceRoot = root;
+        var text = await Task.Run(() =>
         {
-            var root = Path.GetPathRoot(RealFolder) ?? "";
-            DriveCombo.SelectedItem = (DriveCombo.ItemsSource as List<DriveEntry>)?
-                .FirstOrDefault(d => string.Equals(d.Root, root, StringComparison.OrdinalIgnoreCase));
             try
             {
-                var di = new DriveInfo(root);
-                FreeSpaceText.Text = $"{Fmt.Human(di.AvailableFreeSpace)} free of {Fmt.Human(di.TotalSize)}";
+                var drive = new DriveInfo(root);
+                return $"{Fmt.Human(drive.AvailableFreeSpace)} free of {Fmt.Human(drive.TotalSize)}";
             }
-            catch { FreeSpaceText.Text = ""; }
-        }
-        finally { _suppressDriveChange = false; }
+            catch { return ""; }
+        });
+        if (root == _freeSpaceRoot) FreeSpaceText.Text = text;
     }
 
     private DriveEntry? _driveBeforeList;
@@ -607,11 +652,14 @@ public partial class FilePanel : UserControl
         e.Handled = true;
     }
 
-    private void DriveCombo_DropDownOpened(object? sender, EventArgs e)
+    private async void DriveCombo_DropDownOpened(object? sender, EventArgs e)
     {
-        LoadDrives();
         UpdateDriveCombo();
         _driveBeforeList = DriveCombo.SelectedItem as DriveEntry;
+        WidenDropDown();
+        await LoadDrivesAsync();
+        if (!DriveCombo.IsDropDownOpen) return;
+        _driveBeforeList = EntryOf(_driveBeforeList?.Root);
         WidenDropDown();
     }
 
@@ -654,7 +702,7 @@ public partial class FilePanel : UserControl
                 FocusList();
                 return;
             }
-            LoadDrives();
+            await LoadDrivesAsync();
         }
         await NavigateAsync(d.Root, focus: true);
     }
@@ -769,15 +817,21 @@ public partial class FilePanel : UserControl
         PathBox.SelectAll();
     }
 
+    /// <summary>Opens a folder. For a file (when <paramref name="showFile"/>): opens its folder with the cursor on it.</summary>
+    private async Task OpenPathAsync(string path, bool showFile)
+    {
+        if (showFile && await Task.Run(() => File.Exists(path)))
+            await NavigateAsync(Path.GetDirectoryName(path)!, Path.GetFileName(path), true);
+        else
+            await NavigateAsync(path, focus: true);
+    }
+
     private void PathBox_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter)
         {
             var text = Environment.ExpandEnvironmentVariables(PathBox.Text.Trim().Trim('"'));
-            if (File.Exists(text) && !Archive.IsArchive(text))
-                _ = NavigateAsync(Path.GetDirectoryName(text)!, Path.GetFileName(text), true);
-            else
-                _ = NavigateAsync(text, focus: true);
+            _ = OpenPathAsync(text, showFile: !Archive.IsArchive(text));
             e.Handled = true;
         }
         else if (e.Key == Key.Escape)
@@ -1224,8 +1278,7 @@ public partial class FilePanel : UserControl
             // Dropped from outside: go there.
             var first = files[0];
             Window.GetWindow(this)?.Activate();
-            if (Directory.Exists(first)) _ = NavigateAsync(first, focus: true);
-            else if (File.Exists(first)) _ = NavigateAsync(Path.GetDirectoryName(first)!, Path.GetFileName(first), true);
+            _ = OpenPathAsync(first, showFile: true);
             return;
         }
         var move = effect == DragDropEffects.Move;

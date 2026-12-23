@@ -100,13 +100,22 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             StartEverythingWatch();
-            await LeftPanel.InitTabsAsync(StartTabs(_settings.LeftTabs, _settings.LeftPath), _settings.LeftActiveTab);
-            await RightPanel.InitTabsAsync(StartTabs(_settings.RightTabs, _settings.RightPath), _settings.RightActiveTab);
+            var left = Task.Run(() => StartTabs(_settings.LeftTabs, _settings.LeftPath));   // a drive may be slow to answer
+            var right = Task.Run(() => StartTabs(_settings.RightTabs, _settings.RightPath));
+            try
+            {
+                await LeftPanel.InitTabsAsync(await left, _settings.LeftActiveTab);
+                await RightPanel.InitTabsAsync(await right, _settings.RightActiveTab);
+            }
+            finally { _panelsReady = true; }
             SetActive(LeftPanel);
             LeftPanel.FocusList();
             _updates.WindowLoaded();
         };
     }
+
+    /// <summary>False while the tabs of last time are being opened: there is no folder to work in yet.</summary>
+    private bool _panelsReady;
 
     private static List<string> StartTabs(List<string>? tabs, string? legacyPath)
     {
@@ -275,7 +284,10 @@ public partial class MainWindow : Window
 
     private void Cmd_Click(object sender, RoutedEventArgs e) => Execute((CommandId)((FrameworkElement)sender).Tag);
 
-    private async void Execute(CommandId id) => await RunAsync(id);
+    private async void Execute(CommandId id)
+    {
+        if (_panelsReady || id is CommandId.Exit or CommandId.Help or CommandId.About or CommandId.OpenLog) await RunAsync(id);
+    }
 
     /// <summary>What each command does. A command missing here is a build error (CS8509).</summary>
     private Task RunAsync(CommandId id)
@@ -302,7 +314,7 @@ public partial class MainWindow : Window
             CommandId.CloseTab => Do(_active.CloseTab),
             CommandId.NextTab => Do(() => _active.NextTab(1)),
             CommandId.PrevTab => Do(() => _active.NextTab(-1)),
-            CommandId.Hotlist => Do(ShowHotlist),
+            CommandId.Hotlist => ShowHotlistAsync(),
             CommandId.BrowseFolder => _active.BrowseFolderAsync(),
             CommandId.Filter => Do(_active.ShowFilter),
             CommandId.Sync => SyncPanelsAsync(compareOnly: false),
@@ -341,11 +353,18 @@ public partial class MainWindow : Window
             CommandId.NetShare => Do(ShareFolder),
             CommandId.Help => Do(ShowShortcuts),
             CommandId.CommandList => Do(ShowCommandList),
+            CommandId.OpenLog => Do(OpenLog),
             CommandId.About => Do(ShowAbout),
             CommandId.Update => _updates.CheckAsync(this),
             CommandId.Exit => Do(Close),
         };
 #pragma warning restore CS8524
+    }
+
+    private void OpenLog()
+    {
+        if (File.Exists(Log.FilePath)) new ViewerWindow(Log.FilePath).Show();
+        else Warn("There is no log file yet.");
     }
 
     private void ShowProperties()
@@ -450,11 +469,15 @@ public partial class MainWindow : Window
     // ------------------------------------------------------------------ most used folders (Ctrl+D)
 
     /// <summary>Ctrl+D: the most used and pinned folders, opened over the active panel.</summary>
-    private void ShowHotlist()
+    private async Task ShowHotlistAsync()
     {
         var panel = _active;
+        // A folder on a drive that doesn't answer in time is shown as not available, instead of keeping the list waiting
+        var folders = _settings.PinnedFolders.Select(p => p.Path).Concat(_settings.FolderVisits.Select(v => v.Path)).ToList();
+        var there = await DiskCheck.ReachableAsync(folders, TimeSpan.FromMilliseconds(700));
+        if (OwnedWindows.OfType<HotlistWindow>().Any()) return;   // Ctrl+D pressed twice
         var list = new HotlistWindow(_settings,
-            path => Directory.Exists(path) || Archive.TrySplit(path, out _, out _),
+            there.Contains,
             async path => await panel.NavigateAsync(path, focus: true))
         { Owner = this };
 
@@ -499,11 +522,6 @@ public partial class MainWindow : Window
         string fullTarget;
         try { fullTarget = Path.GetFullPath(Path.Combine(_active.RealFolder, target.Trim().Trim('"'))); }
         catch (Exception ex) { Warn(ex.Message); return; }
-        if (!Directory.Exists(fullTarget) && Archive.TrySplit(fullTarget, out _, out _))
-        {
-            Warn("Copying into archives is not supported yet.");
-            return;
-        }
 
         if (_active.InArchive)
         {
@@ -918,6 +936,7 @@ public partial class MainWindow : Window
     /// <summary>A command typed in the command line: "cd" opens a folder in the active panel, the rest goes to the shell.</summary>
     private void RunTypedCommand(string text)
     {
+        if (!_panelsReady) return;
         if (CommandText.ChangeFolder(text) is { } folder)
         {
             if (folder.Length > 0) _ = _active.NavigateAsync(Path.Combine(_active.RealFolder, folder), focus: true);
@@ -1087,12 +1106,15 @@ public partial class MainWindow : Window
     /// <summary>Saves the tabs, the window position and the other settings.</summary>
     private void SaveState()
     {
-        _settings.LeftTabs = LeftPanel.TabPaths.ToList();
-        _settings.RightTabs = RightPanel.TabPaths.ToList();
-        _settings.LeftActiveTab = LeftPanel.ActiveTabIndex;
-        _settings.RightActiveTab = RightPanel.ActiveTabIndex;
-        _settings.LeftPath = LeftPanel.CurrentPath;
-        _settings.RightPath = RightPanel.CurrentPath;
+        if (_panelsReady)   // or closing right after the start would lose the tabs
+        {
+            _settings.LeftTabs = LeftPanel.TabPaths.ToList();
+            _settings.RightTabs = RightPanel.TabPaths.ToList();
+            _settings.LeftActiveTab = LeftPanel.ActiveTabIndex;
+            _settings.RightActiveTab = RightPanel.ActiveTabIndex;
+            _settings.LeftPath = LeftPanel.CurrentPath;
+            _settings.RightPath = RightPanel.CurrentPath;
+        }
         _settings.Maximized = WindowState == WindowState.Maximized;
         var bounds = RestoreBounds;
         if (!bounds.IsEmpty)

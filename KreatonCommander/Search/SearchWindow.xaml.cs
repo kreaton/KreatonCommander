@@ -3,9 +3,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
-using System.IO.Enumeration;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -13,47 +11,6 @@ using System.Windows.Threading;
 using KreatonCommander.Services;
 
 namespace KreatonCommander.Search;
-
-public sealed class SearchResult
-{
-    public required string FullPath { get; init; }
-    public required string Name { get; init; }
-    public required string Folder { get; init; }
-    /// <summary>The searched folder this was found under (copy/move can keep the folders below it).</summary>
-    public string Root { get; init; } = "";
-    public bool IsDirectory { get; init; }
-    public long Size { get; init; }
-    public DateTime Modified { get; init; }
-    public int? Line { get; init; }
-    public string? Preview { get; init; }
-    /// <summary>Duplicate search: the number of the group of identical files (1, 2, ...); 0 otherwise.</summary>
-    public int Group { get; init; }
-    public bool OddGroup => Group % 2 == 1;
-    public string SizeText => IsDirectory ? "<DIR>" : Fmt.Size(Size);
-}
-
-/// <summary>
-/// The advanced criteria: last modified between two times (UTC, either end open) and size between two
-/// limits (either end open). A size limit leaves folders out, since they have no size of their own.
-/// </summary>
-public sealed record SearchFilter(DateTime? ModifiedFrom, DateTime? ModifiedTo, long? MinSize, long? MaxSize)
-{
-    public bool IsEmpty => ModifiedFrom == null && ModifiedTo == null && MinSize == null && MaxSize == null;
-
-    public bool Matches(DateTimeOffset modifiedUtc, long size, bool isDirectory)
-    {
-        var t = modifiedUtc.UtcDateTime;
-        if (ModifiedFrom is { } from && t < from) return false;
-        if (ModifiedTo is { } to && t >= to) return false;
-        if (MinSize != null || MaxSize != null)
-        {
-            if (isDirectory) return false;
-            if (MinSize is { } min && size < min) return false;
-            if (MaxSize is { } max && size > max) return false;
-        }
-        return true;
-    }
-}
 
 /// <summary>Alt+F7: find files by name, optionally containing text.</summary>
 public partial class SearchWindow : Window
@@ -70,9 +27,7 @@ public partial class SearchWindow : Window
     private readonly DispatcherTimer _flushTimer;
     private readonly Stopwatch _clock = new();
     private CancellationTokenSource? _cts;
-    private long _scanned;
-    private volatile string _currentDir = "";
-    private string _summary = "";
+    private FileSearch? _search;
 
     public SearchWindow(string folder, Action<string> goTo, Action<string> view,
         Func<Window, IReadOnlyList<DeleteTarget>, bool, Task<bool>> delete,
@@ -222,27 +177,12 @@ public partial class SearchWindow : Window
         if (duplicates && FindTextBox.Text.Length > 0) { StatusText.Text = "Duplicates are found by content: clear Find text, or untick Duplicate files only."; return; }
 
         Func<string, int>? matcher = null;
-        if (FindTextBox.Text.Length > 0)
+        try
         {
-            var text = FindTextBox.Text;
-            bool caseSensitive = CaseCheck.IsChecked == true;
-            if (RegexCheck.IsChecked == true)
-            {
-                Regex regex;
-                try
-                {
-                    regex = new Regex(text, RegexOptions.Compiled | RegexOptions.CultureInvariant |
-                                            (caseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase));
-                }
-                catch (ArgumentException ex) { StatusText.Text = $"Invalid regular expression: {ex.Message}"; return; }
-                matcher = line => { var m = regex.Match(line); return m.Success ? m.Index : -1; };
-            }
-            else
-            {
-                var cmp = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-                matcher = line => line.IndexOf(text, cmp);
-            }
+            if (FindTextBox.Text.Length > 0)
+                matcher = FileSearch.TextMatcher(FindTextBox.Text, RegexCheck.IsChecked == true, CaseCheck.IsChecked == true);
         }
+        catch (ArgumentException ex) { StatusText.Text = $"Invalid regular expression: {ex.Message}"; return; }
 
         var encoding = ((ComboBoxItem)EncodingCombo.SelectedItem).Tag switch
         {
@@ -251,21 +191,18 @@ public partial class SearchWindow : Window
             "utf16" => Encoding.Unicode,
             _ => Encoding.UTF8
         };
-        var options = new EnumerationOptions
+        var query = new SearchQuery(folders)
         {
-            RecurseSubdirectories = SubdirsCheck.IsChecked == true,
-            IgnoreInaccessible = true,
-            ReturnSpecialDirectories = false,
-            AttributesToSkip = HiddenCheck.IsChecked == true ? 0 : FileAttributes.Hidden | FileAttributes.System
+            Kind = emptyFolders ? SearchKind.EmptyFolders : duplicates ? SearchKind.Duplicates : SearchKind.Names,
+            Patterns = patterns, Filter = filter, Text = matcher, Encoding = encoding,
+            Subfolders = SubdirsCheck.IsChecked == true, HiddenToo = HiddenCheck.IsChecked == true,
+            SkipBinary = SkipBinaryCheck.IsChecked == true,
         };
-        bool skipBinary = SkipBinaryCheck.IsChecked == true;
 
         _results.Clear();
         _pending.Clear();
-        _scanned = 0;
-        _summary = "";
         _cts = new CancellationTokenSource();
-        var ct = _cts.Token;
+        var search = _search = new FileSearch(query, _pending.Enqueue, _cts.Token);
         StartButton.IsEnabled = false;
         CancelButton.IsEnabled = true;
         _clock.Restart();
@@ -274,20 +211,15 @@ public partial class SearchWindow : Window
         string outcome;
         try
         {
-            // A plain name search: let Everything answer for the folders it knows, and walk only the rest
-            var walk = folders;
-            if (_settings.UseEverything && matcher == null && !emptyFolders && !duplicates && HiddenCheck.IsChecked == true)
-                walk = await RunEverythingSearchAsync(folders, patterns, filter, options.RecurseSubdirectories, ct);
-            await Task.Run(() =>
-            {
-                if (emptyFolders) RunEmptyFolderSearch(walk, patterns, filter, options, ct);
-                else if (duplicates) RunDuplicateSearch(walk, patterns, filter, options, ct);
-                else RunSearch(walk, patterns, filter, options, matcher, encoding, skipBinary, ct);
-            }, ct);
+            await search.RunAsync(_settings.UseEverything);
             outcome = "Done";
         }
         catch (OperationCanceledException) { outcome = "Cancelled"; }
-        catch (Exception ex) { outcome = $"Error: {ex.Message}"; }
+        catch (Exception ex)
+        {
+            Log.Error("Find Files failed", ex);
+            outcome = $"Error: {ex.Message}";
+        }
         finally
         {
             _flushTimer.Stop();
@@ -297,7 +229,7 @@ public partial class SearchWindow : Window
             CancelButton.IsEnabled = false;
         }
         Flush(all: true);
-        StatusText.Text = $"{outcome}: {_results.Count:N0} found, {_scanned:N0} entries scanned in {_clock.Elapsed.TotalSeconds:0.0} s{_summary}";
+        StatusText.Text = $"{outcome}: {_results.Count:N0} found, {search.Scanned:N0} entries scanned in {_clock.Elapsed.TotalSeconds:0.0} s{search.Summary}";
         if (_results.Count > 0 && ResultsGrid.SelectedIndex < 0) ResultsGrid.SelectedIndex = 0;
     }
 
@@ -309,331 +241,6 @@ public partial class SearchWindow : Window
         _settings.Save();
         PatternBox.ItemsSource = _settings.SearchHistory.ToList();
         PatternBox.Text = text;   // a new list must not change what is typed
-    }
-
-    /// <summary>
-    /// Asks Everything for the names under each folder it covers and queues the matches like the walk does. Returns the
-    /// folders it couldn't answer for (not running, network or non-NTFS drive, not in its index, an error), to walk.
-    /// The patterns and the date/size filter are checked here too, so the results are the same as from walking.
-    /// Runs on the UI thread: Everything's replies arrive as window messages.
-    /// </summary>
-    private async Task<string[]> RunEverythingSearchAsync(string[] folders, string[] patterns, SearchFilter filter,
-        bool subfolders, CancellationToken ct)
-    {
-        const uint PageSize = 50_000;
-        var walk = new List<string>();
-        int answered = 0;
-        var client = Everything.Client;
-        foreach (var folder in folders)
-        {
-            ct.ThrowIfCancellationRequested();
-            if (!Directory.Exists(folder)) continue;
-            var root = Path.GetFullPath(folder);
-            if (!await Everything.CoversAsync(client, root)) { walk.Add(folder); continue; }
-
-            _currentDir = root + "  (Everything)";
-            var prefix = root.TrimEnd('\\') + "\\";
-            var query = $"{Everything.PathTerm(root, subfolders)} {Everything.NameTerm(patterns)}".Trim();
-            var found = new List<SearchResult>();
-            try
-            {
-                uint offset = 0, total;
-                do
-                {
-                    var page = await client.SearchAsync(query, offset, PageSize, ct);
-                    total = page.Total;
-                    offset += (uint)page.Items.Count;
-                    Interlocked.Add(ref _scanned, page.Items.Count);
-                    foreach (var item in page.Items)
-                    {
-                        if (!item.FullPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
-                        var name = Path.GetFileName(item.FullPath);
-                        if (!Wildcard.IsMatch(name, patterns)) continue;
-                        var size = item.IsFolder || item.Size < 0 ? 0 : item.Size;
-                        if (!filter.IsEmpty && !filter.Matches(new DateTimeOffset(item.ModifiedUtc), size, item.IsFolder)) continue;
-                        found.Add(new SearchResult
-                        {
-                            FullPath = item.FullPath, Name = name, Folder = Path.GetDirectoryName(item.FullPath) ?? "",
-                            Root = root, IsDirectory = item.IsFolder, Size = size,
-                            Modified = item.ModifiedUtc == DateTime.MinValue ? DateTime.MinValue : item.ModifiedUtc.ToLocalTime(),
-                        });
-                    }
-                    if (page.Items.Count == 0) break;
-                } while (offset < total);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                walk.Add(folder);   // Everything stopped or refused: walk this one after all
-                continue;
-            }
-            foreach (var r in found) _pending.Enqueue(r);
-            answered++;
-        }
-        if (answered > 0)
-            _summary = walk.Count == 0 ? " · names from Everything" : $" · {answered} folder(s) from Everything, {walk.Count} walked";
-        return walk.ToArray();
-    }
-
-    private void RunSearch(string[] folders, string[] patterns, SearchFilter filter, EnumerationOptions options,
-        Func<string, int>? matcher, Encoding encoding, bool skipBinary, CancellationToken ct)
-    {
-        foreach (var folder in folders)
-        {
-            if (!Directory.Exists(folder)) continue;
-            var root = Path.GetFullPath(folder);
-
-            var entries = new FileSystemEnumerable<SearchResult>(root,
-                (ref FileSystemEntry e) => new SearchResult
-                {
-                    FullPath = e.ToFullPath(),
-                    Name = e.FileName.ToString(),
-                    Folder = e.Directory.ToString(),
-                    Root = root,
-                    IsDirectory = e.IsDirectory,
-                    Size = e.IsDirectory ? 0 : e.Length,
-                    Modified = e.LastWriteTimeUtc.LocalDateTime
-                }, options)
-            {
-                ShouldRecursePredicate = SafeFiles.NotThroughLinks<SearchResult>,   // as Everything does
-                ShouldIncludePredicate = (ref FileSystemEntry e) =>
-                {
-                    ct.ThrowIfCancellationRequested();
-                    if ((Interlocked.Increment(ref _scanned) & 255) == 0) _currentDir = e.Directory.ToString();
-                    if (matcher != null && e.IsDirectory) return false; // text search: files only
-                    if (!filter.IsEmpty && !filter.Matches(e.LastWriteTimeUtc, e.IsDirectory ? 0 : e.Length, e.IsDirectory)) return false;
-                    return Wildcard.IsMatch(e.FileName, patterns);
-                }
-            };
-
-            if (matcher == null)
-            {
-                foreach (var r in entries) _pending.Enqueue(r);
-            }
-            else
-            {
-                Parallel.ForEach(entries,
-                    new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = Environment.ProcessorCount },
-                    r =>
-                    {
-                        var hit = SearchInFile(r.FullPath, matcher, encoding, skipBinary, ct);
-                        if (hit is { } h)
-                            _pending.Enqueue(new SearchResult
-                            {
-                                FullPath = r.FullPath, Name = r.Name, Folder = r.Folder, Root = r.Root, Size = r.Size,
-                                Modified = r.Modified, Line = h.Line, Preview = h.Preview
-                            });
-                    });
-            }
-        }
-    }
-
-    /// <summary>
-    /// Finds folders with no files in them at any depth. A folder that holds only empty folders is empty too,
-    /// and then only it is listed, not the ones inside it, so deleting it removes the whole empty tree.
-    /// Every file counts, hidden or not; links and junctions count as content and are not followed.
-    /// </summary>
-    private void RunEmptyFolderSearch(string[] folders, string[] patterns, SearchFilter filter,
-        EnumerationOptions options, CancellationToken ct)
-    {
-        var scan = new EnumerationOptions { IgnoreInaccessible = false, AttributesToSkip = 0, ReturnSpecialDirectories = false };
-        bool recurse = options.RecurseSubdirectories;
-        var skip = options.AttributesToSkip;
-
-        foreach (var folder in folders)
-        {
-            if (!Directory.Exists(folder)) continue;
-            var root = Path.GetFullPath(folder);
-            var found = new List<SearchResult>();
-            Scan(new DirectoryInfo(root), true, found);
-            foreach (var r in found) _pending.Enqueue(r);
-
-            // Returns whether the folder is empty. Results for its subtree go to 'found' (the outermost
-            // empty folders) and are passed on once it is known that no folder above them is empty.
-            bool Scan(DirectoryInfo dir, bool isRoot, List<SearchResult> output)
-            {
-                ct.ThrowIfCancellationRequested();
-                _currentDir = dir.FullName;
-                var below = new List<SearchResult>();
-                bool empty = true;
-                try
-                {
-                    foreach (var fsi in dir.EnumerateFileSystemInfos("*", scan))
-                    {
-                        Interlocked.Increment(ref _scanned);
-                        if (fsi is not DirectoryInfo sub || IsLink(sub)) { empty = false; continue; }
-                        // Without subfolders only the search folder's own folders are listed, but they are still looked into
-                        if (!Scan(sub, false, below)) empty = false;
-                    }
-                }
-                catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
-                {
-                    empty = false;   // can't look inside: never call it empty
-                }
-
-                bool listed = !isRoot && empty && Lists(dir);
-                if (listed) output.Add(Result(dir));
-                else if (!isRoot && !recurse) { }   // a folder further down is not listed without subfolders
-                else output.AddRange(below);
-                if (!empty && output != found)
-                {
-                    // Nothing above can be empty any more: hand these on now, so results appear while searching
-                    foreach (var r in output) _pending.Enqueue(r);
-                    output.Clear();
-                }
-                return empty;
-            }
-
-            bool Lists(DirectoryInfo dir) =>
-                (dir.Attributes & skip) == 0 &&
-                (filter.IsEmpty || filter.Matches(dir.LastWriteTimeUtc, 0, isDirectory: true)) &&
-                Wildcard.IsMatch(dir.Name, patterns);
-
-            SearchResult Result(DirectoryInfo dir) => new()
-            {
-                FullPath = dir.FullName, Name = dir.Name, Folder = dir.Parent?.FullName ?? "", Root = root,
-                IsDirectory = true, Modified = dir.LastWriteTime
-            };
-        }
-
-        static bool IsLink(DirectoryInfo d)
-        {
-            try { return SafeFiles.IsLink(d); }
-            catch { return true; }
-        }
-    }
-
-    /// <summary>
-    /// Finds files with the same content, whatever their names and dates. Files are first grouped by size;
-    /// within a size, by a SHA-256 of the first 64 KB, and those still alike by a SHA-256 of the whole file.
-    /// Groups are listed largest files first. Empty files and online-only cloud files (which would have to be
-    /// downloaded to be read) are left out.
-    /// </summary>
-    private void RunDuplicateSearch(string[] folders, string[] patterns, SearchFilter filter,
-        EnumerationOptions options, CancellationToken ct)
-    {
-        var files = new List<SearchResult>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // overlapping search folders
-        int cloudSkipped = 0;
-        using (CloudFiles.ExposePlaceholders())   // so online-only files show as such on this thread
-        {
-            foreach (var folder in folders)
-            {
-                if (!Directory.Exists(folder)) continue;
-                var root = Path.GetFullPath(folder);
-                var entries = new FileSystemEnumerable<SearchResult>(root,
-                    (ref FileSystemEntry e) => new SearchResult
-                    {
-                        FullPath = e.ToFullPath(), Name = e.FileName.ToString(), Folder = e.Directory.ToString(),
-                        Root = root, Size = e.Length, Modified = e.LastWriteTimeUtc.LocalDateTime
-                    }, options)
-                {
-                    // Through a link the same file would be found twice and look like its own duplicate
-                    ShouldRecursePredicate = SafeFiles.NotThroughLinks<SearchResult>,
-                    ShouldIncludePredicate = (ref FileSystemEntry e) =>
-                    {
-                        ct.ThrowIfCancellationRequested();
-                        if ((Interlocked.Increment(ref _scanned) & 255) == 0) _currentDir = e.Directory.ToString();
-                        if (e.IsDirectory || e.Length == 0) return false;
-                        if (!filter.IsEmpty && !filter.Matches(e.LastWriteTimeUtc, e.Length, false)) return false;
-                        if (!Wildcard.IsMatch(e.FileName, patterns)) return false;
-                        if (CloudFiles.IsOnlineOnly(e.Attributes)) { cloudSkipped++; return false; }
-                        return true;
-                    }
-                };
-                foreach (var r in entries)
-                    if (seen.Add(r.FullPath)) files.Add(r);
-            }
-        }
-
-        var candidates = files.GroupBy(f => f.Size).Where(g => g.Count() > 1).SelectMany(g => g).ToList();
-        int compared = 0;
-        const int PrefixBytes = 1 << 16;
-        var parallel = new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = Math.Min(4, Environment.ProcessorCount) };
-
-        // Hashes the files in parallel; a file that can't be read gets null and drops out
-        Dictionary<SearchResult, string?> HashAll(IEnumerable<SearchResult> list, bool whole)
-        {
-            var hashes = new ConcurrentDictionary<SearchResult, string?>();
-            Parallel.ForEach(list, parallel, f =>
-            {
-                _currentDir = $"comparing {f.FullPath}";
-                hashes[f] = FileHash.Sha256(f.FullPath, ct, whole ? long.MaxValue : PrefixBytes);
-                if (whole || f.Size <= PrefixBytes) Interlocked.Increment(ref compared);
-            });
-            return new Dictionary<SearchResult, string?>(hashes);
-        }
-
-        var prefix = HashAll(candidates, whole: false);
-        var groups = new List<List<SearchResult>>();
-        var needWhole = new List<SearchResult>();
-        foreach (var g in candidates.GroupBy(f => (f.Size, Hash: prefix[f])).Where(g => g.Key.Hash != null && g.Count() > 1))
-        {
-            if (g.Key.Size <= PrefixBytes) groups.Add(g.ToList());   // the first 64 KB was the whole file
-            else needWhole.AddRange(g);
-        }
-        var whole = HashAll(needWhole, whole: true);
-        foreach (var g in needWhole.GroupBy(f => (f.Size, Hash: whole[f])).Where(g => g.Key.Hash != null && g.Count() > 1))
-            groups.Add(g.ToList());
-
-        int number = 0;
-        long spare = 0;
-        int listed = 0;
-        foreach (var g in groups.OrderByDescending(g => g[0].Size).ThenBy(g => g.Min(f => f.FullPath), StringComparer.OrdinalIgnoreCase))
-        {
-            number++;
-            spare += g[0].Size * (g.Count - 1);
-            foreach (var f in g.OrderBy(f => f.FullPath, StringComparer.OrdinalIgnoreCase))
-            {
-                _pending.Enqueue(new SearchResult
-                {
-                    FullPath = f.FullPath, Name = f.Name, Folder = f.Folder, Root = f.Root, Size = f.Size,
-                    Modified = f.Modified, Group = number, Preview = $"Group {number}: {g.Count} identical files"
-                });
-                listed++;
-            }
-        }
-        _summary = $". {listed:N0} files in {number:N0} {(number == 1 ? "group" : "groups")} of identical files; deleting the extra copies frees {Fmt.Human(spare)}"
-                   + (cloudSkipped > 0 ? $". {cloudSkipped:N0} online-only cloud files left out" : "");
-    }
-
-    private static (int Line, string Preview)? SearchInFile(string path, Func<string, int> matcher,
-        Encoding encoding, bool skipBinary, CancellationToken ct)
-    {
-        try
-        {
-            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
-                1 << 16, FileOptions.SequentialScan);
-            if (skipBinary && LooksBinary(fs)) return null;
-            fs.Position = 0;
-            using var reader = new StreamReader(fs, encoding, detectEncodingFromByteOrderMarks: true, bufferSize: 1 << 16);
-            int lineNo = 0;
-            while (reader.ReadLine() is { } line)
-            {
-                lineNo++;
-                if ((lineNo & 1023) == 0) ct.ThrowIfCancellationRequested();
-                int idx = matcher(line);
-                if (idx >= 0) return (lineNo, MakePreview(line, idx));
-            }
-        }
-        catch (OperationCanceledException) { throw; }
-        catch { /* locked / unreadable: skip */ }
-        return null;
-    }
-
-    private static bool LooksBinary(FileStream fs)
-    {
-        Span<byte> buf = stackalloc byte[4096];
-        int n = fs.ReadAtLeast(buf, buf.Length, throwOnEndOfStream: false);
-        if (n >= 2 && ((buf[0] == 0xFF && buf[1] == 0xFE) || (buf[0] == 0xFE && buf[1] == 0xFF))) return false;
-        return buf[..n].Contains((byte)0);
-    }
-
-    private static string MakePreview(string line, int idx)
-    {
-        const int before = 60, max = 220;
-        int start = Math.Max(0, idx - before);
-        var s = line.Substring(start, Math.Min(max, line.Length - start)).Replace('\t', ' ').Trim();
-        return start > 0 ? "…" + s : s;
     }
 
     /// <summary>
@@ -652,8 +259,8 @@ public partial class SearchWindow : Window
         }
         int n = 0;
         while ((all || n < 5000) && _pending.TryDequeue(out var r)) { _results.Add(r); n++; }
-        if (_cts != null)
-            StatusText.Text = $"Searching... {_results.Count:N0} found, {Interlocked.Read(ref _scanned):N0} scanned   {_currentDir}";
+        if (_cts != null && _search != null)
+            StatusText.Text = $"Searching... {_results.Count:N0} found, {_search.Scanned:N0} scanned   {_search.CurrentFolder}";
     }
 
     // ------------------------------------------------------------------ results
@@ -713,29 +320,37 @@ public partial class SearchWindow : Window
 
         // A file inside a selected folder goes with the folder
         var folders = selected.Where(r => r.IsDirectory).Select(r => r.FullPath.TrimEnd('\\') + "\\").ToList();
-        var targets = selected
-            .Where(r => !folders.Any(f => r.FullPath.StartsWith(f, StringComparison.OrdinalIgnoreCase)))
-            .Select(r => new DeleteTarget(r.FullPath, r.IsDirectory, IsCloud(r.FullPath)))
-            .ToList();
-
         int index = ResultsGrid.SelectedIndex;
         IsEnabled = false;
         bool done;
-        try { done = await _delete(this, targets, permanent); }
+        try
+        {
+            var targets = await Task.Run(() => selected
+                .Where(r => !folders.Any(f => r.FullPath.StartsWith(f, StringComparison.OrdinalIgnoreCase)))
+                .Select(r => new DeleteTarget(r.FullPath, r.IsDirectory, IsCloud(r.FullPath)))
+                .ToList());
+            done = await _delete(this, targets, permanent);
+        }
         finally { IsEnabled = true; }
         Activate();
         if (!done) { ResultsGrid.Focus(); return; }
 
-        int before = _results.Count;
-        foreach (var r in _results.Where(r => !File.Exists(r.FullPath) && !Directory.Exists(r.FullPath)).ToList())
-            _results.Remove(r);
-        StatusText.Text = $"{before - _results.Count:N0} deleted, {_results.Count:N0} left";
+        int gone = await RemoveGoneAsync();
+        StatusText.Text = $"{gone:N0} deleted, {_results.Count:N0} left";
         if (_results.Count > 0)
         {
             ResultsGrid.SelectedIndex = Math.Clamp(index, 0, _results.Count - 1);
             ResultsGrid.ScrollIntoView(ResultsGrid.SelectedItem);
         }
         ResultsGrid.Focus();
+    }
+
+    /// <summary>Takes the results that no longer exist off the list. Returns how many.</summary>
+    private async Task<int> RemoveGoneAsync()
+    {
+        var all = _results.ToList();
+        var gone = await Task.Run(() => all.Where(r => !File.Exists(r.FullPath) && !Directory.Exists(r.FullPath)).ToList());
+        return gone.Count(_results.Remove);
     }
 
     private static bool IsCloud(string path)
@@ -778,10 +393,8 @@ public partial class SearchWindow : Window
 
         if (move)
         {
-            int before = _results.Count;
-            foreach (var r in _results.Where(r => !File.Exists(r.FullPath) && !Directory.Exists(r.FullPath)).ToList())
-                _results.Remove(r);
-            StatusText.Text = $"{before - _results.Count:N0} moved to {target}, {_results.Count:N0} left{skipNote}";
+            int gone = await RemoveGoneAsync();
+            StatusText.Text = $"{gone:N0} moved to {target}, {_results.Count:N0} left{skipNote}";
         }
         else StatusText.Text = $"Copied to {target}{skipNote}";
         ResultsGrid.Focus();

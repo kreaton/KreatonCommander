@@ -124,7 +124,9 @@ Press **F1** in the app for the full list, including the viewer's keys. It opens
 - Space on a folder calculates its size.
 - Panels refresh by themselves when files change on disk.
 - In the Markdown view, links to other files open in the viewer and web links open in your browser. Scripts in a Markdown file never run.
-- Your tabs, window position, settings, command history and most used folders are kept in `%AppData%\KreatonCommander\settings.json`.
+- Your tabs, window position, settings, command history and most used folders are kept in `%AppData%\KreatonCommander\settings.json`, with the version before it as a backup. If the file is ever damaged, the backup is used.
+- **Help → Open log file** shows what went wrong and when: errors, and files that could not be copied or deleted. It can hold file names and stays on your computer (`%AppData%\KreatonCommander\log.txt`).
+- Temporary copies of files opened from a zip are removed at the start of the app once they haven't changed for a week.
 - The title bar holds the menus and a folder button that shows the active folder and opens the most used folders. At its right, the gear opens **Settings**, the magnifier (orange while Everything is running and turned on; its tooltip gives Everything's version) shows whether Everything is ready, turns its use on or off, starts it, or downloads and installs it from voidtools.com (only an installer signed by voidtools is run), and the **ⓘ** button opens About, with **Check for updates** and the keyboard shortcuts.
 - The version is at the bottom right of the window; hover over it to see the build time and commit.
 
@@ -153,7 +155,9 @@ The app is built with WPF on .NET 10. The Windows icons and right-click menu com
 | `Services/ShellIcons`, `ShellContextMenu` | Windows shell icons and right-click menu (COM interop) |
 | `Services/Network`, `Startup`, `GlobalHotkey` | Map, disconnect and share dialogs; start with Windows; the hotkey that starts the app or brings it to the front |
 | `Services/Everything` | Optional name search through Everything (voidtools): its window-message IPC, status, and the signed installer download |
-| `Services/AppSettings` | `%AppData%\KreatonCommander\settings.json` |
+| `Services/AppSettings`, `Log` | `settings.json` (with a backup) and `log.txt` in `%AppData%\KreatonCommander` |
+| `Services/DiskCheck` | Asks whether folders exist without blocking the window on a slow drive |
+| `Search/FileSearch` | The search engines of Find Files: names, text, empty folders, duplicates. No window needed |
 | `Viewer/` | F3 viewer: text, Markdown, hex and image |
 | `Search/` | Alt+F7 search |
 | `Dialogs/` | Sync, compare, settings, About and the smaller dialogs |

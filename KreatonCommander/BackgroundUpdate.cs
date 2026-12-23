@@ -40,9 +40,10 @@ internal static class BackgroundUpdate
                 _ready = update;
                 UpdateReady?.Invoke(update.TargetFullRelease.Version.ToString());
             }
-            catch
+            catch (Exception ex)
             {
                 // Offline or GitHub unreachable: try again at the next start
+                Services.Log.Info($"Couldn't check for updates: {ex.Message}");
             }
         });
     }

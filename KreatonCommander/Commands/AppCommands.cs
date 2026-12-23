@@ -116,6 +116,8 @@ public static class AppCommands
             C(CommandList, "_Shortcuts...", "F12",
                 tip: "Find a command by part of its key or name, run it, or put it on one of the eight buttons at the bottom"),
             null,
+            C(OpenLog, "Open _log file", "",
+                tip: "What went wrong and when: errors, and files that could not be copied or deleted. The file stays on this computer."),
             C(Update, "Check for _updates", ""),
             C(About, "_About Kreaton Commander", ""),
         ]),
