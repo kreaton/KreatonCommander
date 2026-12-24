@@ -67,9 +67,20 @@ internal sealed class UpdatePrompts(Window owner, TextBlock notice, OperationRun
             "Install it now? The app restarts, and your tabs and settings are kept.\n\n" +
             "If you choose No, you can install it later by clicking the notice at the bottom right.",
             "Update ready", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (answer != MessageBoxResult.Yes || operations.WarnIfWorking("restart")) return;
+        if (answer != MessageBoxResult.Yes || operations.WarnIfWorking("restart") || WarnIfAnotherCopyRunning(owner)) return;
         saveState();
         BackgroundUpdate.RestartNow();
+    }
+
+    /// <summary>True, with a message, while another copy is open: installing would close it, even in the middle of copying files.</summary>
+    private static bool WarnIfAnotherCopyRunning(Window window)
+    {
+        if (!BackgroundUpdate.IsAnotherCopyRunning()) return false;
+        MessageBox.Show(window,
+            "Another Kreaton Commander is open, and installing the update would close it without saving its tabs.\n\n" +
+            "Close it first, and then install the update from here.",
+            "Update ready", MessageBoxButton.OK, MessageBoxImage.Information);
+        return true;
     }
 
     /// <summary>Help → Check for updates: asks, downloads and restarts.</summary>
@@ -97,6 +108,7 @@ internal sealed class UpdatePrompts(Window owner, TextBlock notice, OperationRun
 
             await _updateManager.DownloadUpdatesAsync(newVersion);
             if (operations.WarnIfWorking("restart")) return;   // started while the update was downloading
+            if (WarnIfAnotherCopyRunning(window)) return;
             saveState();
             _updateManager.ApplyUpdatesAndRestart(newVersion);
         }

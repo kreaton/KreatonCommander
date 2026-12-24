@@ -1,5 +1,7 @@
 #nullable enable
 using System;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Threading.Tasks;
 using Velopack;
 using Velopack.Sources;
@@ -53,5 +55,35 @@ internal static class BackgroundUpdate
     {
         if (_manager is not null && _ready is { } update)
             _manager.ApplyUpdatesAndRestart(update.TargetFullRelease);
+    }
+
+    /// <summary>
+    /// True if another process runs from this same exe. Velopack closes every process in the install folder
+    /// when it installs, without asking, so nothing may be installed then.
+    /// </summary>
+    public static bool IsAnotherCopyRunning()
+    {
+        using var self = Process.GetCurrentProcess();
+        bool found = false;
+        foreach (Process process in Process.GetProcessesByName(self.ProcessName))
+        {
+            using (process)
+            {
+                if (process.Id == self.Id) continue;
+                try
+                {
+                    found |= string.Equals(process.MainModule?.FileName, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase);
+                }
+                catch (InvalidOperationException)
+                {
+                    // It has just closed.
+                }
+                catch (Win32Exception)
+                {
+                    found = true;      // no access (started as administrator): assume it is a copy
+                }
+            }
+        }
+        return found;
     }
 }
