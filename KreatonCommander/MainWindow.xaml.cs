@@ -321,6 +321,7 @@ public partial class MainWindow : Window
             CommandId.Sync => SyncPanelsAsync(compareOnly: false),
             CommandId.CompareFolders => SyncPanelsAsync(compareOnly: true),
             CommandId.CompareFiles => CompareFilesAsync(),
+            CommandId.FolderStats => Do(ShowFolderStats),
             CommandId.DriveActive => Do(_active.OpenDriveList),
             CommandId.DriveLeft => Do(LeftPanel.OpenDriveList),
             CommandId.DriveRight => Do(RightPanel.OpenDriveList),
@@ -793,6 +794,21 @@ public partial class MainWindow : Window
         var rightPath = (await RightPanel.ExtractForUseAsync([right])).FirstOrDefault();
         if (rightPath == null) return;
         new CompareWindow(leftPath, rightPath, left.FullPath, right.FullPath) { Owner = this }.Show();
+    }
+
+    /// <summary>
+    /// Charts of the marked folders, or of the folder under the cursor. On a file or "..", of the folder the panel shows.
+    /// </summary>
+    private void ShowFolderStats()
+    {
+        if (_active.InArchive)
+        {
+            Warn("Folder statistics don't work inside a zip file. Copy the files out first (F5).");
+            return;
+        }
+        var folders = _active.GetSelectedOrCurrent().Where(i => i.IsDirectory).Select(i => i.FullPath).ToList();
+        if (folders.Count == 0) folders.Add(_active.CurrentPath);
+        new FolderStatsWindow(folders) { Owner = this }.Show();
     }
 
     /// <summary>The one marked file in a panel, or the file under the cursor when nothing is marked.</summary>

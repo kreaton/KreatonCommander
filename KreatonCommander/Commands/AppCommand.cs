@@ -8,7 +8,7 @@ public enum CommandId
     View, Edit, Copy, Move, Rename, Pack, NewFolder, Delete, DeletePermanent, RemoveEmpty, BrowseFolder,
     DriveActive, ToggleHidden, ClipCopy, ClipCut, ClipPaste, CopyPath, Properties, Exit, MarkAll, UnmarkAll,
     MarkPattern, UnmarkPattern, InvertMarks, NewTab, CloseTab, NextTab, PrevTab, Hotlist, Filter, Search, Refresh,
-    Swap, LeftToRight, RightToLeft, MultiRename, CompareFiles, CompareFolders, Sync, Explorer, Terminal,
+    Swap, LeftToRight, RightToLeft, MultiRename, CompareFiles, CompareFolders, Sync, FolderStats, Explorer, Terminal,
     FocusPath, FocusCmd, NameToCmd, PathToCmd, Settings, NetConnect, NetDisconnect, NetShare, Help, CommandList, OpenLog,
     Update, About, SwitchPanel, ParentFolder, HistoryBack, HistoryForward, DriveLeft, DriveRight,
 }

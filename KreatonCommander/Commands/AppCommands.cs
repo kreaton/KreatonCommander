@@ -85,6 +85,8 @@ public static class AppCommands
                 tip: "List what differs between the source and target folders: only on one side, or newer on one side. Changes nothing."),
             C(Sync, "S_ynchronize...", "Ctrl+Shift+S",
                 tip: "Make the target panel's folder a copy of the source: copy new files, update older ones, delete extra ones. Shows the changes first."),
+            C(CommandId.FolderStats, "Fol_der statistics...", "Ctrl+I",
+                tip: "Charts of what is in the marked folders (or the one under the cursor): files or size per extension, and per month or year"),
             null,
             C(Explorer, "Open in _Explorer", "Ctrl+E"),
             C(Terminal, "Ter_minal here", "Ctrl+Alt+T"),

@@ -95,6 +95,7 @@ public static partial class Shortcuts
             S(Keys(Swap), "Swap panels"),
             S(Keys(Sync), "Synchronize: make the target panel a copy of the source (shows the changes first)"),
             S(Keys(CompareFolders), "Compare folders: list what differs between source and target, change nothing"),
+            S(Keys(CommandId.FolderStats), "Folder statistics: charts of the files per extension and per month or year"),
             S(Keys(LeftToRight), "Left folder to right panel: the right panel opens the left panel's folder"),
             S(Keys(RightToLeft), "Right folder to left panel: the left panel opens the right panel's folder"),
             S(Keys(Explorer), "Open this folder in Explorer"),
