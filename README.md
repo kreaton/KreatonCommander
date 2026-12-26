@@ -171,6 +171,15 @@ The app is built with WPF on .NET 10. The Windows icons and right-click menu com
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). You can also open `KreatonCommander.slnx` in a Visual Studio version that supports .NET 10.
 
+The date picker comes from [Kreaton.DatePickers](https://github.com/kreaton/DatePickers) on GitHub Packages, which wants a GitHub sign-in also for public packages. Do this once per PC, in PowerShell and with your own user name:
+
+```powershell
+gh auth refresh -h github.com -s read:packages
+dotnet nuget add source https://nuget.pkg.github.com/kreaton/index.json --name kreaton --username USER --password (gh auth token)
+```
+
+Then:
+
 ```powershell
 dotnet build KreatonCommander.slnx
 ```
