@@ -46,9 +46,8 @@ public partial class SearchWindow : Window
         PatternBox.ItemsSource = _settings.SearchHistory.ToList();
         if (_settings.SearchHistory.Count > 0) PatternBox.Text = _settings.SearchHistory[0];
         FolderBox.Text = folder;
-        // Suggested dates: the last year. Only used when Date between is ticked (or the dates are changed).
-        FromDate.SelectedDate = DateTime.Today.AddYears(-1);
-        ToDate.SelectedDate = DateTime.Today;
+        // Suggested dates: this whole year, so the arrows step by full years. Only used when Date between is ticked (or the dates are changed).
+        Dates.SetDates(new DateTime(DateTime.Today.Year, 1, 1), new DateTime(DateTime.Today.Year, 12, 31));
         _prefilled = true;
         ResultsGrid.ItemsSource = _results;
         _flushTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
@@ -69,10 +68,10 @@ public partial class SearchWindow : Window
     // ------------------------------------------------------------------ advanced
 
     // Filling in a criterion ticks it; clearing it unticks it
-    private void Date_Changed(object? sender, SelectionChangedEventArgs e)
+    private void Date_Changed(object? sender, EventArgs e)
     {
         if (!_prefilled) return;   // the suggested dates don't switch the criterion on
-        DateCheck.IsChecked = FromDate.SelectedDate != null || ToDate.SelectedDate != null;
+        DateCheck.IsChecked = Dates.From != null || Dates.To != null;
     }
 
     private bool _prefilled;
@@ -109,8 +108,8 @@ public partial class SearchWindow : Window
         if (DateCheck.IsChecked == true)
         {
             // Whole days in local time: "to" includes that day
-            from = FromDate.SelectedDate?.Date.ToUniversalTime();
-            to = ToDate.SelectedDate?.Date.AddDays(1).ToUniversalTime();
+            from = Dates.From?.ToUniversalTime();
+            to = Dates.To?.AddDays(1).ToUniversalTime();
             if (from >= to) { StatusText.Text = "The first date must not be after the second."; return null; }
         }
 

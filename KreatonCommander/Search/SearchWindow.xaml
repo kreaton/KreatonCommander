@@ -1,6 +1,7 @@
 <Window x:Class="KreatonCommander.Search.SearchWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:dates="clr-namespace:Kreaton.DatePickers;assembly=Kreaton.DatePickers"
         Title="Find Files" Icon="/Assets/KreatonCommander.ico" Width="980" Height="640" FontSize="13"
         WindowStartupLocation="CenterOwner" PreviewKeyDown="Window_PreviewKeyDown" Closing="Window_Closing">
     <DockPanel Margin="10">
@@ -116,10 +117,9 @@
 
                     <CheckBox x:Name="DateCheck" Grid.Row="1" Content="_Date between:" Checked="Advanced_Changed" Unchecked="Advanced_Changed"/>
                     <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
-                        <DatePicker x:Name="FromDate" Width="130" SelectedDateChanged="Date_Changed"/>
-                        <TextBlock Text="and"/>
-                        <DatePicker x:Name="ToDate" Width="130" SelectedDateChanged="Date_Changed"/>
-                        <TextBlock Style="{StaticResource Hint}" Text="Modified on these days (from a year ago to today until you change them). Leave one empty for no limit."/>
+                        <dates:DateSpanBox x:Name="Dates" Width="290" DatesChanged="Date_Changed" AutomationProperties.Name="Dates"
+                                           ToolTip="Pick a period, or type one, such as 2001, 2001-03 or 2001-2005. 2001- means that year and later."/>
+                        <TextBlock Style="{StaticResource Hint}" Text="Modified on these days. Starts as this year."/>
                     </StackPanel>
 
                     <CheckBox x:Name="SizeCheck" Grid.Row="2" Content="Si_ze between:" Checked="Advanced_Changed" Unchecked="Advanced_Changed"/>
