@@ -847,10 +847,11 @@ public partial class MainWindow : Window
         bool gzip = dialog.GZip;
         var level = dialog.Level;
 
+        List<string> unreadable = [];
         var result = await _operations.RunAsync(gzip ? "Packing into .gz" : "Packing into .zip", (dlg, progress) =>
         {
             if (gzip) Packer.CreateGZip(items[0], target, level, progress, dlg.Token);
-            else Packer.CreateZip(target, items, level, progress, dlg.Token);
+            else unreadable = Packer.CreateZip(target, items, level, progress, dlg.Token);
         }, "Packing failed: ");
 
         if (result == WorkResult.Done)
@@ -862,6 +863,13 @@ public partial class MainWindow : Window
             await (panel == _active ? Other : _active).RefreshAsync(focus: false);
             await panel.NavigateAsync(folder, Path.GetFileName(target), focus: panel == _active);
             if (panel != _active) _active.FocusList();
+            if (unreadable.Count > 0)
+            {
+                var shown = string.Join("\n", unreadable.Take(10));
+                if (unreadable.Count > 10) shown += $"\n... and {unreadable.Count - 10} more";
+                Warn($"{Path.GetFileName(target)} is not complete. Windows denied access to {unreadable.Count} folder(s), " +
+                     $"so they are empty in the zip:\n\n{shown}\n\nKeep the originals of these folders.");
+            }
         }
         else await RefreshBothAsync();
     }
