@@ -14,7 +14,7 @@
 
 ![Kreaton Commander with two folders side by side, two files marked in the active left panel](images/screenshot.png)
 
-📖 **[Read the illustrated Guide to Kreaton Commander](booklet/Guide%20to%20Kreaton%20Commander.pdf)** (PDF booklet, from the first start to advanced use)
+📖 **[Read the illustrated Guide to Kreaton Commander](docs/Guide%20to%20Kreaton%20Commander.pdf)** (PDF booklet, from the first start to advanced use)
 
 **A two-panel file manager for Windows.**
 
@@ -35,7 +35,7 @@ The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) 
 
 **You only need to install it once: the app updates itself.** Each time the app starts, it checks for a newer version and downloads it in the background, then asks whether to install it. **Yes** restarts it with the new version, keeping your tabs and settings. With **No**, nothing is installed, and the version at the bottom right says **Update … ready – install** until you click it. To update right away, click the ⓘ button (or **Help → Check for updates**). While the app is in beta, it updates to newer pre-releases. To remove the app, use **Settings → Apps → Installed apps** in Windows.
 
-New to the app? The illustrated **[Guide to Kreaton Commander](booklet/Guide%20to%20Kreaton%20Commander.pdf)** (PDF booklet) takes you from the first start to advanced use.
+New to the app? The illustrated **[Guide to Kreaton Commander](docs/Guide%20to%20Kreaton%20Commander.pdf)** (PDF booklet) takes you from the first start to advanced use.
 
 ## What it does
 
@@ -166,6 +166,8 @@ The app is built with WPF on .NET 10. The Windows icons and right-click menu com
 | `Dialogs/` | Sync, compare, settings, About and the smaller dialogs |
 | `Help/` | The F1 shortcuts window and the F12 command list |
 | `tools/make-icon.cs` | Draws the app icon: `dotnet run tools/make-icon.cs -- KreatonCommander/Assets` |
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the design, the components and every class, and how to add a command, a file operation or a setting.
 
 ### Build and run
 

@@ -1,4 +1,8 @@
-# Guide to Kreaton Commander
+# Documentation
+
+[ARCHITECTURE.md](ARCHITECTURE.md) is for developers: how the app is built. The rest of this folder is the user guide.
+
+## Guide to Kreaton Commander
 
 An illustrated, non-technical user guide (A5 booklet, about 46 pages).
 
@@ -8,7 +12,7 @@ An illustrated, non-technical user guide (A5 booklet, about 46 pages).
 | `Guide to Kreaton Commander.pdf` | The finished booklet, exported from the .odt. |
 | `images/` | The screenshots and drawings used in the booklet. |
 
-## Editing
+### Editing
 
 1. Open the `.odt` in LibreOffice Writer and make your changes.
 2. To add a word to the index: select it, then choose **Insert → Table of Contents and Index → Index Entry**.
