@@ -1070,7 +1070,7 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ Everything (voidtools)
 
-    private static readonly SolidColorBrush EverythingOrange = Freeze(new SolidColorBrush(Color.FromRgb(0xF2, 0x8C, 0x28)));
+    private static readonly SolidColorBrush EverythingOrange = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0xC0, 0x61)));
     private DispatcherTimer? _everythingTimer;
     private (EverythingState State, bool On)? _everythingShown;
 

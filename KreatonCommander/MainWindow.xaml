@@ -11,12 +11,16 @@
                       CornerRadius="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
     <Window.Resources>
-        <SolidColorBrush x:Key="BarBrush" Color="#2B2D30"/>
-        <SolidColorBrush x:Key="BarHover" Color="#3D3F44"/>
-        <SolidColorBrush x:Key="BarPressed" Color="#4A4C52"/>
-        <SolidColorBrush x:Key="BarText" Color="#DFE1E5"/>
+        <!-- The title bar: the burgundy of the app icon, a little lighter towards the window buttons -->
+        <LinearGradientBrush x:Key="BarBrush" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#7A1730"/>
+            <GradientStop Color="#A83250" Offset="1"/>
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="BarHover" Color="#33FFFFFF"/>
+        <SolidColorBrush x:Key="BarPressed" Color="#4DFFFFFF"/>
+        <SolidColorBrush x:Key="BarText" Color="White"/>
 
-        <!-- The top-level menus on the dark bar; their drop-down menus stay light -->
+        <!-- The top-level menus on the coloured bar; their drop-down menus stay light -->
         <Style x:Key="TitleMenuItem" TargetType="MenuItem">
             <Setter Property="Foreground" Value="{StaticResource BarText}"/>
             <Setter Property="Template">
@@ -122,7 +126,7 @@
                                     <Condition Property="IsMouseOver" Value="True"/>
                                     <Condition Property="Tag" Value="Close"/>
                                 </MultiTrigger.Conditions>
-                                <Setter TargetName="Bd" Property="Background" Value="#C42B1C"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#E81123"/>
                                 <Setter Property="Foreground" Value="White"/>
                             </MultiTrigger>
                         </ControlTemplate.Triggers>
@@ -132,7 +136,7 @@
         </Style>
     </Window.Resources>
     <DockPanel x:Name="Root">
-        <!-- Rider-style title bar: icon, the menus, the folder widget, tool buttons and the window buttons, on dark -->
+        <!-- Rider-style title bar: icon, the menus, the folder widget, tool buttons and the window buttons, in the colour of the app icon -->
         <Border x:Name="TitleBar" DockPanel.Dock="Top" Background="{StaticResource BarBrush}" Height="40">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Tag="Close" Click="CloseWindow_Click"
@@ -141,7 +145,7 @@
                         ToolTip="Maximize" Content="&#xE922;"/>
                 <Button DockPanel.Dock="Right" Style="{StaticResource CaptionButton}" Click="Minimize_Click"
                         ToolTip="Minimize" Content="&#xE921;"/>
-                <Border DockPanel.Dock="Right" Width="1" Margin="6,10" Background="#43454A"/>
+                <Border DockPanel.Dock="Right" Width="1" Margin="6,10" Background="#66FFFFFF"/>
                 <Button DockPanel.Dock="Right" Style="{StaticResource BarIconButton}" Click="InfoButton_Click"
                         ToolTip="About Kreaton Commander, and check for updates" Content="&#xE946;"/>
                 <!-- Everything (voidtools): the magnifier, mirrored so its handle points left, turns orange while
@@ -157,8 +161,10 @@
                 <Button DockPanel.Dock="Right" Style="{StaticResource BarIconButton}" Tag="{x:Static cmd:CommandId.Settings}" Click="Cmd_Click"
                         ToolTip="Settings" Content="&#xE713;"/>
 
-                <Image x:Name="TitleIcon" Width="20" Height="20" Margin="12,0,4,0" VerticalAlignment="Center"
-                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                <!-- The icon has the colour of the bar, so a thin edge sets it off -->
+                <Border Width="22" Height="22" Margin="11,0,3,0" CornerRadius="5" BorderBrush="#B3FFFFFF" BorderThickness="1" VerticalAlignment="Center">
+                    <Image x:Name="TitleIcon" RenderOptions.BitmapScalingMode="HighQuality"/>
+                </Border>
                 <!-- Filled from the command table, Commands/AppCommands -->
                 <Menu x:Name="MainMenu" Background="Transparent" VerticalAlignment="Center" Margin="2,0,0,0"
                       ItemContainerStyle="{StaticResource TitleMenuItem}" WindowChrome.IsHitTestVisibleInChrome="True"/>
@@ -167,11 +173,11 @@
                         Margin="10,0,0,0" HorizontalAlignment="Left">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8B7;" FontSize="14"
-                                   VerticalAlignment="Center" Margin="0,1,7,0" Foreground="#CED0D6"/>
+                                   VerticalAlignment="Center" Margin="0,1,7,0"/>
                         <TextBlock x:Name="FolderWidgetText" FontWeight="SemiBold" VerticalAlignment="Center"
                                    MaxWidth="260" TextTrimming="CharacterEllipsis"/>
                         <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE70D;" FontSize="9"
-                                   VerticalAlignment="Center" Margin="7,2,0,0" Foreground="#9DA0A8"/>
+                                   VerticalAlignment="Center" Margin="7,2,0,0"/>
                     </StackPanel>
                 </Button>
             </DockPanel>
