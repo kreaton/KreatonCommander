@@ -11,7 +11,7 @@
 
 ⬇️ **[Download the installer](https://github.com/kreaton/KreatonCommander/releases/latest/download/KreatonCommander-win-Setup.exe)** · [How to install](#install)
 
-![Kreaton Commander with two folders side by side, the left panel active](images/screenshot.png)
+![Kreaton Commander with two folders side by side, two files marked in the active left panel](images/screenshot.png)
 
 📖 **[Read the illustrated Guide to Kreaton Commander](docs/Guide%20to%20Kreaton%20Commander.pdf)** (PDF booklet, from the first start to advanced use)
 
