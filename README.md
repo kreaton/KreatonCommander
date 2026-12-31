@@ -1,8 +1,7 @@
 # Kreaton Commander
 
-[![Release](https://img.shields.io/github/v/release/kreaton/KreatonCommander?include_prereleases)](https://github.com/kreaton/KreatonCommander/releases)
+[![Release](https://img.shields.io/github/v/release/kreaton/KreatonCommander)](https://github.com/kreaton/KreatonCommander/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-![Status: beta](https://img.shields.io/badge/status-beta-yellow)
 ![Windows](https://img.shields.io/badge/platform-Windows-lightgrey)
 ![.NET 10](https://img.shields.io/badge/.NET-10-lightgrey)
 ![WPF](https://img.shields.io/badge/UI-WPF-lightgrey)
@@ -10,7 +9,7 @@
 
 ⭐ If Kreaton Commander earns a place on your machine, [star it on GitHub](https://github.com/kreaton/KreatonCommander) — it's free, made by one developer, and stars are how other people find it. I'd also be grateful if you <a href="https://www.buymeacoffee.com/phejndorf"><img src="https://img.shields.io/badge/buy%20me%20a%20coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black" alt="buy me a coffee ☕" align="top"></a> to show your appreciation.
 
-⬇️ **[Download the installer](https://github.com/kreaton/KreatonCommander/releases)** · [How to install](#install)
+⬇️ **[Download the installer](https://github.com/kreaton/KreatonCommander/releases/latest/download/KreatonCommander-win-Setup.exe)** · [How to install](#install)
 
 ![Kreaton Commander with two folders side by side, two files marked in the active left panel](images/screenshot.png)
 
@@ -22,18 +21,18 @@ Kreaton Commander shows two folders side by side, so copying and moving is one k
 
 ▶️ **[Watch the six-minute introduction on YouTube](https://youtu.be/DjgbKSL25FI)**
 
-> [!WARNING]
-> **This is a pre-release (beta).** It is nearly finished, but there may still be rough edges, and keep backups of files you care about. Copy, move, delete and synchronize work on real files. Deleting uses the Recycle Bin unless you hold Shift.
+> [!NOTE]
+> Keep backups of files you care about. Copy, move, delete and synchronize work on real files. Deleting uses the Recycle Bin unless you hold Shift.
 
 ## Install
 
-Open the **[releases page](https://github.com/kreaton/KreatonCommander/releases)**, pick the newest release, and download and run **KreatonCommander-win-Setup.exe**. If your PC doesn't have the .NET 10 Desktop Runtime yet, the installer adds it.
+Download and run **[KreatonCommander-win-Setup.exe](https://github.com/kreaton/KreatonCommander/releases/latest/download/KreatonCommander-win-Setup.exe)** from the [latest release](https://github.com/kreaton/KreatonCommander/releases/latest). If your PC doesn't have the .NET 10 Desktop Runtime yet, the installer adds it.
 
 The installer isn't code-signed and not many people have downloaded it yet, so expect warnings along the way.
 
 The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) shows each step, and also covers [other blockers](https://kreaton.github.io/WindowsApps/#blocked) such as Smart App Control, antivirus and work PCs.
 
-**You only need to install it once: the app updates itself.** Each time the app starts, it checks for a newer version and downloads it in the background, then asks whether to install it. **Yes** restarts it with the new version, keeping your tabs and settings. With **No**, nothing is installed, and the version at the bottom right says **Update … ready – install** until you click it. To update right away, click the ⓘ button (or **Help → Check for updates**). While the app is in beta, it updates to newer pre-releases. To remove the app, use **Settings → Apps → Installed apps** in Windows.
+**You only need to install it once: the app updates itself.** Each time the app starts, it checks for a newer version and downloads it in the background, then asks whether to install it. **Yes** restarts it with the new version, keeping your tabs and settings. With **No**, nothing is installed, and the version at the bottom right says **Update … ready – install** until you click it. To update right away, click the ⓘ button (or **Help → Check for updates**). To remove the app, use **Settings → Apps → Installed apps** in Windows.
 
 New to the app? The illustrated **[Guide to Kreaton Commander](docs/Guide%20to%20Kreaton%20Commander.pdf)** (PDF booklet) takes you from the first start to advanced use.
 
@@ -198,11 +197,11 @@ The repository must stay public, because the update check reads its releases wit
 
 ### Versioning
 
-Versions look like **0.0.1-beta**, and the full build reads like `v0.0.1-beta · 2026-11-29 19:30 · 30711c7` (version · build time · commit).
+Versions look like **1.0.1**, and the full build reads like `v1.0.1 · 2026-11-29 19:30 · 30711c7` (version · build time · commit).
 
 - **Major.Minor** is set by hand with `<MajorMinor>` in [`Directory.Build.props`](Directory.Build.props). Raise it for bigger changes.
-- **The pre-release label** is set with `<PreReleaseLabel>` in the same file (now `beta`). While it's set, releases are published as GitHub pre-releases and the app's update check follows pre-releases. Empty it for the first stable release.
-- **The last number** is worked out by `BuildRelease.ps1`: one higher than the latest release with the same Major.Minor. The first release starts at 1 for 0.0 and at 0 otherwise. It's passed to the build as `-p:BuildNumber=…`, and local builds use 0.
+- **The pre-release label** is set with `<PreReleaseLabel>` in the same file, and is empty for stable releases. While it's set (to `beta`, say), releases are published as GitHub pre-releases and the app's update check follows pre-releases.
+- **The last number** is worked out by `BuildRelease.ps1`: one higher than the latest release with the same Major.Minor. The first release starts at 1 for 0.0 and 1.0, and at 0 otherwise. It's passed to the build as `-p:BuildNumber=…`, and local builds use 0.
 - **The commit** is added by the .NET SDK from git. The build time is stamped in by `Directory.Build.props`, and `KreatonCommander/BuildInfo.cs` puts it all together.
 
 ## Changelog
